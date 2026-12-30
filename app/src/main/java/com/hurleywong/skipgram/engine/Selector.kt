@@ -159,6 +159,7 @@ class Selector(val source: String) {
                 }
             } else word().also { require(it in listOf("true","false","null") || it.toIntOrNull() != null) }
                 .takeUnless { it == "null" }
+            if (op in listOf("^=","$=","*=","~=")) require(!value.isNullOrBlank()) { "匹配内容不能为空" }
             val regex = if (op == "~=") Pattern.compile(requireNotNull(value)) else null
             return check@{ n ->
                 val a = n.attr(key)

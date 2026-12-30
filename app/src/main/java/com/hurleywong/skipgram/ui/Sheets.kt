@@ -159,16 +159,69 @@ import java.time.format.DateTimeFormatter
         Input(d.name,"规则名称") { vm.draft=d.copy(name=it) }
         Input(d.pkg,"应用包名（留空匹配全部）") { vm.draft=d.copy(pkg=it) }
         Input(d.activity,"Activity 名称（可选）") { vm.draft=d.copy(activity=it) }
-        Input(d.selector,"节点选择器") { vm.draft=d.copy(selector=it) }
+        SelectorInput(d.selector) { vm.draft=d.copy(selector=it) }
         Cell(icons.TouchApp,Sky,"使用中心点手势","关闭时优先点击节点",checked=d.center,onToggle={ vm.draft=d.copy(center=it) })
         Foot("例如 [vid=\"skip\"]、[text^=\"跳过\"] 或 [desc=\"关闭广告\"]。建议限定应用范围。")
     } else {
         if (d.code.length <= 65536) {
             Input(d.code,"JSON / JSON5",code=true) { vm.draft=d.copy(code=it) }
         } else {
-            Foot("大型规则文件将按原文保存。可导出后使用外部编辑器修改。")
-            Label(d.code.take(600)+"…",13,tg.sub,modifier=Modifier.padding(horizontal=18.dp))
+            PagedCode(d.code) { vm.draft=d.copy(code=it) }
         }
         Foot("支持单条规则、apps 和 globalGroups。不能完整解析的条件将被忽略，整条规则不执行。")
+    }
+}
+
+@Composable private fun SelectorInput(selector: String, change: (String) -> Unit) {
+    val fields = listOf("text^=" to "文字前缀","text=" to "完整文字","vid=" to "控件 ID","desc=" to "内容描述","" to "选择器")
+    val initial = fields.indexOfFirst { (field,_) ->
+        field.isEmpty() || (selector.startsWith("[$field\"") && selector.endsWith("\"]") &&
+            selector.count { it=='"' }==2 && !selector.contains('\\'))
+    }
+    var index by rememberSaveable { mutableIntStateOf(initial) }
+    val field = fields[index].first
+    val value = if (field.isEmpty()) selector else selector.removePrefix("[$field\"").removeSuffix("\"]")
+        .replace("\\\"","\"").replace("\\\\","\\")
+    fun encode(key: String, text: String) = "[$key\"" + text.replace("\\","\\\\").replace("\"","\\\"") + "\"]"
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=14.dp,vertical=5.dp)) {
+        fields.forEachIndexed { i,(key,label) ->
+            val active = index==i
+            Box(Modifier.padding(end=6.dp).clip(CircleShape)
+                .background(if(active) tg.accent.copy(.16f) else tg.page)
+                .clickable {
+                    if (key.isNotEmpty()) change(encode(key,if (field.isEmpty()) "" else value))
+                    index=i
+                }.padding(horizontal=12.dp,vertical=9.dp)) {
+                Label(label,13,if(active) tg.link else tg.sub,FontWeight.Medium)
+            }
+        }
+    }
+    Input(value,fields[index].second) { change(if (field.isEmpty()) it else encode(field,it)) }
+}
+
+/** Keep text layout bounded for large, minified subscriptions. Page boundaries never split a surrogate pair. */
+@Composable private fun PagedCode(code: String, change: (String) -> Unit) {
+    var start by rememberSaveable { mutableIntStateOf(0) }
+    fun endOfPage(from: Int): Int {
+        var end = (from+8192).coerceAtMost(code.length)
+        if (end < code.length && code[end].isLowSurrogate()) end--
+        return end
+    }
+    var end by rememberSaveable(start) { mutableIntStateOf(endOfPage(start)) }
+    val safeStart = start.coerceIn(0,code.length)
+    val safeEnd = end.coerceIn(safeStart,code.length)
+    Row(Modifier.padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically) {
+        if (safeStart>0) TextAction("上一段") {
+            var prev = (safeStart-8192).coerceAtLeast(0)
+            if (code[prev].isLowSurrogate() && prev>0) prev--
+            start=prev
+        }
+        if (safeEnd<code.length) TextAction("下一段") { start=safeEnd }
+    }
+    key(safeStart) {
+        Input(code.substring(safeStart,safeEnd),"JSON5 · $safeStart – $safeEnd / "+code.length,code=true) {
+            end=safeStart+it.length
+            change(code.replaceRange(safeStart,safeEnd,it))
+        }
     }
 }

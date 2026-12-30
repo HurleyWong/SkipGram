@@ -76,7 +76,7 @@ val tg: Palette @Composable get() = LocalPalette.current
     val x by animateFloatAsState(if (on) 1f else 0f, spring(.65f, 520f), label = "switch")
     val track = lerp(if (tg.night) Color(0xFF506475) else Color(0xFFBCC6CD), tg.accent, x.coerceIn(0f,1f))
     Box(Modifier.size(40.dp, 24.dp).clip(CircleShape).background(track).border(1.dp, track, CircleShape)) {
-        Box(Modifier.padding(3.dp).offset(x = (16*x).dp).size(18.dp).background(Color.White,CircleShape))
+        Box(Modifier.padding(3.dp).offset { IntOffset((16*x).dp.roundToPx(),0) }.size(18.dp).background(Color.White,CircleShape))
     }
 }
 

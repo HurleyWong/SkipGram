@@ -7,7 +7,11 @@ plugins {
 val releaseVersion = providers.gradleProperty("releaseVersion").orElse("1.0.0").get()
 val parts = releaseVersion.split(".").map(String::toInt)
 require(parts.size == 3 && parts[0] in 0..2099 && parts.drop(1).all { it in 0..999 })
-val signingFile = System.getenv("SKIPGRAM_STORE_FILE")
+val localStore = rootProject.file(".local-signing/skipgram.p12")
+val localPassword = rootProject.file(".local-signing/password")
+val signingFile = System.getenv("SKIPGRAM_STORE_FILE") ?: localStore.takeIf { it.isFile }?.absolutePath
+val password = if (System.getenv("SKIPGRAM_STORE_FILE") == null && localPassword.isFile)
+    localPassword.readText().trim() else null
 
 android {
     namespace = "com.hurleywong.skipgram"
@@ -30,9 +34,9 @@ android {
     if (signingFile != null) {
         signingConfigs.create("distribution") {
             storeFile = file(signingFile)
-            storePassword = System.getenv("SKIPGRAM_STORE_PASSWORD")
-            keyAlias = System.getenv("SKIPGRAM_KEY_ALIAS")
-            keyPassword = System.getenv("SKIPGRAM_KEY_PASSWORD")
+            storePassword = System.getenv("SKIPGRAM_STORE_PASSWORD") ?: password
+            keyAlias = System.getenv("SKIPGRAM_KEY_ALIAS") ?: "skipgram"
+            keyPassword = System.getenv("SKIPGRAM_KEY_PASSWORD") ?: password
         }
     }
     buildTypes {

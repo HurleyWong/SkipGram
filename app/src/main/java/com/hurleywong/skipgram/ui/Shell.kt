@@ -30,6 +30,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.ui.window.Popup as ComposePopup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -50,7 +51,7 @@ fun stamp(time: Long, pattern: String = "MM月dd日 HH:mm") =
     val open = search && vm!!.searching
     Row(Modifier.fillMaxWidth().background(tg.bar).statusBarsPadding().height(56.dp)
         .padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically) {
-        if (back != null || open) BarButton(icons.ArrowBack,"返回") {
+        if (back != null || open) BarButton(Icons.AutoMirrored.Rounded.ArrowBack,"返回") {
             if (open) vm!!.back() else back?.invoke()
         } else Spacer(Modifier.width(13.dp))
         Box(Modifier.weight(1f)) {
@@ -126,7 +127,7 @@ fun stamp(time: Long, pattern: String = "MM月dd日 HH:mm") =
     val holder = rememberSaveableStateHolder()
     val inDetail = vm.selected.isNotEmpty() || vm.log != null
     BackHandler(vm.page != Page.HOME || inDetail || vm.popup != Popup.NONE || vm.searching) { vm.back() }
-    @Composable fun secondary(wide: Boolean) {
+    @Composable fun secondary() {
         val title = when (vm.page) {
             Page.HOME -> "跳过统计"
             Page.RULES -> source?.name ?: "规则详情"
@@ -150,7 +151,7 @@ fun stamp(time: Long, pattern: String = "MM月dd日 HH:mm") =
     }
     Adaptive(host, master={ wide ->
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            if (!wide && inDetail) secondary(false)
+            if (!wide && inDetail) secondary()
             else Column(Modifier.fillMaxSize()) {
                 Bar(vm.page.title,vm=vm,host=host)
                 Box(Modifier.weight(1f)) {
@@ -176,7 +177,7 @@ fun stamp(time: Long, pattern: String = "MM月dd日 HH:mm") =
         }
     }, detail={
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            secondary(true)
+            secondary()
             Sheets(host,vm,source,o,true)
         }
     })

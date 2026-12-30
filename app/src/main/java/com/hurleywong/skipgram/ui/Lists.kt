@@ -115,7 +115,7 @@ import java.time.format.DateTimeFormatter
                     Line()
                     val open = groupId == group.id
                     Column(Modifier.padding(start=15.dp)) {
-                        Cell(if(open) icons.ExpandLess else icons.List,Purple,group.name,
+                        Cell(if(open) icons.ExpandLess else icons.FormatListBulleted,Purple,group.name,
                             group.rules.size.toString()+" 条规则",checked=o.enabled(group.id,group.enabled),
                             onToggle={ vm.toggle(group.id,it) }) { groupId=if(open) "" else group.id }
                         if (open) group.rules.forEach { r ->

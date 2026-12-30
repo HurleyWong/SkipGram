@@ -1,0 +1,76 @@
+name: Android release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Validate tag and install Android SDK
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{1,4}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Sign and build release APK
+        env:
+          SIGNING_KEY: ${{ secrets.SKIPGRAM_KEYSTORE_BASE64 }}
+          SKIPGRAM_STORE_PASSWORD: ${{ secrets.SKIPGRAM_STORE_PASSWORD }}
+          SKIPGRAM_KEY_ALIAS: ${{ secrets.SKIPGRAM_KEY_ALIAS }}
+          SKIPGRAM_KEY_PASSWORD: ${{ secrets.SKIPGRAM_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export SKIPGRAM_STORE_FILE="$RUNNER_TEMP/skipgram.jks"
+          trap 'rm -f "$SKIPGRAM_STORE_FILE"' EXIT
+          if [[ -n "$SIGNING_KEY" ]]; then
+            test -n "$SKIPGRAM_KEY_ALIAS" && test -n "$SKIPGRAM_KEY_PASSWORD" && test -n "$SKIPGRAM_STORE_PASSWORD" || exit 1
+            printf '%s' "$SIGNING_KEY" | base64 --decode > "$SKIPGRAM_STORE_FILE"
+          else
+            echo "::warning::Temporary signing key. This APK cannot update any previously installed release."
+            export SKIPGRAM_KEY_ALIAS=temporary
+            SKIPGRAM_STORE_PASSWORD="$(openssl rand -hex 32)"
+            export SKIPGRAM_STORE_PASSWORD
+            export SKIPGRAM_KEY_PASSWORD="$SKIPGRAM_STORE_PASSWORD"
+            keytool -genkeypair -keystore "$SKIPGRAM_STORE_FILE" -storetype PKCS12 \
+              -alias "$SKIPGRAM_KEY_ALIAS" -storepass:env SKIPGRAM_STORE_PASSWORD \
+              -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=SkipGram Temporary'
+            echo 'Temporary signing key. This build cannot replace an existing installation.' > "$RUNNER_TEMP/notes"
+          fi
+          unset SIGNING_KEY
+          ./gradlew assembleRelease -PreleaseVersion="${GITHUB_REF_NAME#v}"
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk"
+          sha256sum "$apk"
+      - name: Publish without replacing a manually signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release.apk
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -q '\.apk$'; then
+              echo 'This tag already has an APK. Keeping the published asset.'
+            else
+              gh release upload "$GITHUB_REF_NAME" "$apk"
+            fi
+          else
+            extra=()
+            if [[ -s "$RUNNER_TEMP/notes" ]]; then extra+=(--notes-file "$RUNNER_TEMP/notes"); fi
+            gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes "${extra[@]}"
+          fi

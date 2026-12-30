@@ -74,7 +74,7 @@ import com.hurleywong.skipgram.R
                 if (tg.night) Color(0xFF2A4C69) else Color(0xFF5899C4)))).clickable { change() }) {
                 Canvas(Modifier.matchParentSize()) {
                     val center = androidx.compose.ui.geometry.Offset(size.width*.5f,size.height*.32f)
-                    for (i in 1..3) drawCircle(Color.White.copy(.075f),(34+i*12).dp.toPx(),center)
+                    for (i in 1..3) drawCircle(Color.White.copy(.075f),(32+i*8).dp.toPx(),center)
                     for (i in 0..13) {
                         val angle = i*Math.PI/7
                         val r = (83 + i%3*13).dp.toPx()

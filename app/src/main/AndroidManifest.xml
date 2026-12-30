@@ -8,7 +8,7 @@
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
-    <application android:name=".data.SkipApp" android:label="SkipGram" android:allowBackup="false"
+    <application android:name=".data.SkipApp" android:label="SkipGram" android:allowBackup="false" android:dataExtractionRules="@xml/data_rules"
         android:usesCleartextTraffic="false" android:theme="@style/AppTheme"
         android:icon="@drawable/ic_skipgram" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true"

@@ -48,7 +48,7 @@ class EngineTest {
         assertTrue(listOf(s).rulesFor("other",Options()).isEmpty())
     }
     @Test fun incompatibleConstraintsFailClosed() {
-        for (text in listOf("{matches:'[vid=\"close\"]garbage'}", "{matches:'[bad=1]'}",
+        for (text in listOf("{matches:'*'}", """{matches:'[text^=""]'}""", "{matches:'[vid=\"close\"]garbage'}", "{matches:'[bad=1]'}",
             "{matches:'[text=\"Ad\"]',action:'back'}","{matches:'[vid=\"ad\"]',preKeys:[1]}",
             "{matches:'[vid=\"ad\"]',position:{left:20}}","{matches:'[text=\"skip\"]',excludeMatches:'[x=1]'}"))
             assertTrue(text,runCatching { RuleParser.parse("x",text) }.isFailure)

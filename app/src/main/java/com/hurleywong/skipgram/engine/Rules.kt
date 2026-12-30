@@ -65,6 +65,7 @@ object RuleParser {
         fun group(g: Obj, pkg: String, app: String, index: Int) {
             require(pkg == ALL || pkg.matches(Regex("[a-zA-Z0-9_.]+"))) { "无效包名" }
             val key = g.str("key") ?: index.toString()
+            require(key.matches(Regex("[a-zA-Z0-9_-]+"))) { "规则组 key 无效" }
             val groupId = "$id/$pkg/$key"
             require(ids.add(groupId)) { "规则组 key 重复" }
             val name = g.str("name") ?: "自定义规则"
@@ -96,7 +97,9 @@ object RuleParser {
                     require((pattern != null && matches.isEmpty() && any.isEmpty() && except.isEmpty()) ||
                         (pattern == null && (matches.isNotEmpty() || any.isNotEmpty()))) { "请填写选择器" }
                     require((matches + any + except).size <= 32)
+                    require((matches + any).none { it.source.trim() in setOf("*","@*") }) { "请限定点击目标" }
                     val ruleKey = r.str("key") ?: i.toString()
+                    require(ruleKey.matches(Regex("[a-zA-Z0-9_-]+"))) { "规则 key 无效" }
                     val ruleId = "$groupId/$ruleKey"
                     require(ids.add(ruleId)) { "规则 key 重复" }
                     Rule(ruleId, r.str("name") ?: name, list("activityIds"), list("excludeActivityIds"),
