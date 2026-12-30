@@ -47,6 +47,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val messages = notices.receiveAsFlow()
     fun message(text: String) { notices.trySend(text) }
 
+    val updater = com.hurleywong.skipgram.update.Updater(app,viewModelScope,::message)
     var page by mutableStateOf(Page.HOME)
     var selected by mutableStateOf("")
     var log by mutableStateOf<Event?>(null)
@@ -80,7 +81,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         limit = 100
     }
     fun select(id: String) { selected = id; sourceQuery = "" }
-    fun dismiss() { if (!saving) popup = Popup.NONE }
+    fun dismiss() {
+        if (popup==Popup.UPDATE) updater.cancel()
+        if (!saving) popup = Popup.NONE
+    }
     fun back() {
         when {
             popup != Popup.NONE -> dismiss()

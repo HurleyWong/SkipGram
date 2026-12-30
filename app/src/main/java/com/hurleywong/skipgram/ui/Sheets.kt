@@ -31,6 +31,7 @@ import java.time.format.DateTimeFormatter
 
 
 @Composable fun Sheets(host: MainActivity,vm: AppModel,s: Source?,o: Options,wide: Boolean) {
+    val update by vm.updater.state.collectAsStateWithLifecycle()
     val popup = vm.popup
     val open = popup != Popup.NONE
     var last by remember { mutableStateOf(popup) }
@@ -59,7 +60,7 @@ import java.time.format.DateTimeFormatter
                     Popup.HELP -> "开启无障碍服务"
                     Popup.THEME -> "选择外观"
                     Popup.FILTER -> "按应用查看"
-                    Popup.UPDATE -> "版本更新"
+                    Popup.UPDATE -> "发现新版本 "+update.release?.tag.orEmpty()
                     Popup.EXCLUDE -> "添加到白名单"
                     else -> ""
                 }
@@ -97,6 +98,22 @@ import java.time.format.DateTimeFormatter
                                 Cell(icons.History,Green,app.app,app.pkg,app.total.toString()) { vm.filter=app.pkg; vm.dismiss() }
                             }
                         }
+                        Popup.UPDATE -> update.release?.let { r ->
+                            Label("APK  ·  %.2f MiB".format(r.size/1048576.0),14,tg.link,FontWeight.Medium,
+                                Modifier.padding(horizontal=18.dp))
+                            Label(r.body.ifBlank { "此版本未提供更新说明。" },15,tg.ink,
+                                modifier=Modifier.padding(18.dp,12.dp))
+                            update.progress?.let { progress ->
+                                val fraction by animateFloatAsState(progress/100f,label="下载")
+                                Box(Modifier.padding(horizontal=18.dp).fillMaxWidth().height(5.dp)
+                                    .clip(CircleShape).background(tg.line)) {
+                                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(tg.accent))
+                                }
+                                Foot(if (progress<100) "正在下载  $progress%" else "正在校验安装包签名…")
+                            }
+                            update.error?.let { Label(it,14,Coral,modifier=Modifier.padding(horizontal=18.dp)) }
+                            if (update.verified!=null) Foot("已验证 APK 的完整性、版本和签名。请在系统安装界面确认更新。")
+                        }
                         Popup.EXCLUDE -> Input(pkg,"应用包名，例如 com.example.app") { pkg=it }
                         else -> Unit
                     }
@@ -104,6 +121,11 @@ import java.time.format.DateTimeFormatter
                 Row(Modifier.fillMaxWidth().padding(8.dp,4.dp),horizontalArrangement=Arrangement.End) {
                     if (!vm.saving) TextAction("取消") { vm.dismiss() }
                     when (kind) {
+                        Popup.UPDATE -> if (update.progress==null) {
+                            TextAction(if (update.verified!=null) "安装" else if (update.error!=null) "重试" else "下载并安装") {
+                                vm.updater.download()
+                            }
+                        }
                         Popup.EDIT -> TextAction(if (vm.saving) "正在保存…" else "保存") { vm.save() }
                         Popup.SUBSCRIBE -> TextAction(if (vm.saving) "获取中…" else "添加") { vm.subscribe() }
                         Popup.DELETE -> TextAction("删除",Coral) {
