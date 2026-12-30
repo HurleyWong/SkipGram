@@ -1,0 +1,28 @@
+{
+  "id": 1,
+  "name": "内置跳过规则",
+  "version": 1,
+  "globalGroups": [{
+    "key": 1, "name": "通用开屏跳过", "matchTime": 12000,
+    "rules": [{
+      "key": 1, "maxLength": 12,
+      "keywordRegex": "(?i)^(?:[0-9]{1,2}\\s*(?:s|秒)?\\s*)?(?:跳\\s*过(?:广告)?|跳過|skip(?: ad)?|关闭广告)(?:\\s*[（(]?[0-9]{1,2}\\s*(?:s|秒)?[）)]?)?$"
+    }]
+  }],
+  "apps": [
+    {"id":"com.tencent.mm","name":"微信","groups":[
+      {"key":1,"name":"微信 · 广告关闭按钮","rules":[{"matches":"[desc=\"关闭广告\"][clickable=true]"}]}
+    ]},
+    {"id":"tv.danmaku.bili","name":"哔哩哔哩","groups":[
+      {"key":1,"name":"哔哩哔哩 · 启动页","matchTime":10000,"rules":[
+        {"anyMatches":["[vid=\"splash_skip\"][text^=\"跳过\"]","[vid=\"skip\"][text^=\"跳过\"]","[desc=\"跳过广告\"]"]}
+      ]}
+    ]},
+    {"id":"com.sina.weibo","name":"微博","groups":[
+      {"key":1,"name":"微博 · 开屏广告","matchTime":10000,"rules":[{"matches":"[vid=\"skip\"][text^=\"跳过\"]"}]}
+    ]},
+    {"id":"com.netease.cloudmusic","name":"网易云音乐","groups":[
+      {"key":1,"name":"网易云音乐 · 启动页","matchTime":10000,"rules":[{"matches":"[text=\"跳过广告\"]"}]}
+    ]}
+  ]
+}
