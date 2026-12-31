@@ -8,16 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -26,45 +22,62 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hurleywong.skipgram.*
 import com.hurleywong.skipgram.data.*
 import com.hurleywong.skipgram.engine.*
+import kotlinx.coroutines.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 
 
-@Composable fun SourceList(vm: AppModel, sources: List<Source>, o: Options) {
+private fun GroupSpec.includes(q: String) = name.contains(q,true) || appName.contains(q,true) ||
+    pkg.contains(q,true) || rules.any { it.name.contains(q,true) }
+
+@Composable fun SourceList(host: MainActivity,vm: AppModel, sources: List<Source>, o: Options) {
     val busy by vm.repo.busy.collectAsStateWithLifecycle()
-    val query = vm.query
-    val visible = remember(query,sources) { sources.filter { s ->
-        s.name.contains(query,true) || s.groups.any { it.name.contains(query,true) ||
-            it.pkg.contains(query,true) || it.appName.contains(query,true) }
-    } }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=88.dp)) {
-        listOf("内置规则","自定义规则","远程订阅").forEachIndexed { i, title ->
-            val entries = visible.filter { when(i) { 0 -> it.id==BUILTIN; 1 -> it.local; else -> it.url.isNotBlank() } }
-            item { Group(title) {} }
+    val q=vm.query.trim()
+    val results by produceState(sources,q,sources) {
+        value = if (q.isBlank()) sources else {
+            delay(150)
+            withContext(Dispatchers.Default) {
+                sources.filter { it.name.contains(q,true) || it.groups.any { group -> group.includes(q) } }
+            }
+        }
+    }
+    val buckets=remember(results) { results.groupBy { if (it.id==BUILTIN) 0 else if(it.local) 1 else 2 } }
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp,0.dp,16.dp,72.dp)) {
+        if (q.isNotBlank() && results.isEmpty()) item { Empty(icons.Search,"未找到规则","换一个规则名、应用名或包名试试。") }
+        listOf("内置规则","自定义规则","远程订阅").forEachIndexed { i,title ->
+            val entries=buckets[i].orEmpty()
+            if (q.isNotBlank() && entries.isEmpty()) return@forEachIndexed
+            item { Heading(title) }
             items(entries,key={it.id}) { s ->
                 val ignored = if (s.skipped>0) " · 忽略 "+s.skipped+" 条" else ""
-                Box(Modifier.animateItem()) {
-                    Cell(listOf(icons.AutoAwesome,icons.Code,icons.Cloud)[i],listOf(Sky,Purple,Green)[i],
+                Panel(Modifier.animateItem().padding(bottom=6.dp)) {
+                    Cell(when(i){0->icons.AutoAwesome;1->icons.Code;else->icons.Cloud},
+                        when(i){0->Sky;1->Purple;else->Green},
                         s.name,s.count.toString()+" 条规则"+ignored,checked=o.enabled(s.id),
                         selected=vm.selected==s.id,onToggle={ vm.toggle(s.id,it) }) {
                         vm.select(s.id)
-                        vm.sourceQuery=query.takeUnless { s.name.contains(it,true) }.orEmpty()
+                        vm.sourceQuery=q.takeUnless { s.name.contains(it,true) }.orEmpty()
                     }
                 }
-                Line()
             }
-            item {
-                if (i == 1) Cell(icons.Add,Sky,"新建自定义规则") { vm.edit() }
-                if (i == 2) {
-                    Cell(icons.Link,Sky,"添加订阅链接") { vm.url=""; vm.popup=Popup.SUBSCRIBE }
-                    if (entries.isNotEmpty()) {
+            if(q.isBlank()) item {
+                when(i) {
+                    0 -> Label("可按应用、规则组或单条规则调整。",13,tg.sub,modifier=Modifier.padding(3.dp,2.dp))
+                    1 -> Panel {
+                        Cell(icons.Edit,Purple,"新建规则","表单或 JSON5 编辑器") { vm.edit() }
                         Line()
-                        Cell(icons.Sync,Green,if (busy) "正在刷新…" else "刷新全部订阅") { vm.refresh() }
+                        Cell(icons.FileOpen,Gold,"导入文件") { host.importFile() }
+                    }
+                    2 -> Panel {
+                        Cell(icons.Link,Sky,"添加订阅","使用 HTTPS 规则文件链接") { vm.url=""; vm.popup=Popup.SUBSCRIBE }
+                        if (entries.isNotEmpty()) {
+                            Line()
+                            Cell(icons.Sync,Green,if (busy) "正在刷新…" else "刷新全部订阅") { vm.refresh() }
+                        }
                     }
                 }
-                Foot(listOf("包含通用关键词及微信、哔哩哔哩等应用的基础规则。",
-                    "可使用表单、JSON5 编辑器，或通过右下角加号导入文件。",
-                    "仅添加可信来源。订阅可以控制点击目标，刷新失败会保留上次的有效版本。")[i])
+                if (i==2) Label("只添加可信来源。订阅规则能在匹配的页面执行点击。",13,tg.sub,
+                    modifier=Modifier.padding(3.dp,9.dp))
             }
         }
     }
@@ -72,9 +85,14 @@ import java.time.format.DateTimeFormatter
 
 @Composable fun SourceDetail(host: MainActivity, vm: AppModel, s: Source, o: Options) {
     val q = vm.sourceQuery
-    val filtered = remember(s,q) { s.groups.filter { g -> g.name.contains(q,true) ||
-        g.appName.contains(q,true) || g.pkg.contains(q,true) ||
-        g.rules.any { it.name.contains(q,true) } }.groupBy { it.pkg }.toList() }
+    val filtered by produceState(s.appEntries,s,q) {
+        value=if (q.isBlank()) s.appEntries else {
+            delay(150)
+            withContext(Dispatchers.Default) {
+                s.groups.filter { it.includes(q) }.groupBy { it.pkg }.toList()
+            }
+        }
+    }
     var expanded by rememberSaveable(s.id) { mutableStateOf<String?>(if (s.byApp.size==1) s.byApp.keys.first() else null) }
     var groupId by rememberSaveable(s.id) { mutableStateOf("") }
     val busy by vm.repo.busy.collectAsStateWithLifecycle()
@@ -106,7 +124,7 @@ import java.time.format.DateTimeFormatter
         items(filtered,key={it.first}) { (pkg,groups) ->
             val appKey = s.id+"/"+pkg
             val show = expanded == pkg
-            Column(Modifier.fillMaxWidth().background(tg.card).animateContentSize(spring(.9f,480f))) {
+            Panel(Modifier.padding(horizontal=16.dp,vertical=3.dp).animateContentSize(spring(.9f,480f))) {
                 Cell(if (show) icons.ExpandLess else icons.ExpandMore,if(show) Sky else Color(0xFF8FA8BC),
                     groups.first().appName,if (pkg == ALL) "通用规则" else pkg,
                     checked=if(pkg==ALL) null else o.enabled(appKey),
@@ -137,19 +155,23 @@ import java.time.format.DateTimeFormatter
 @Composable fun Logs(vm: AppModel) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=32.dp)) {
+    val state = rememberLazyListState()
+    LaunchedEffect(vm.filter,vm.query) { state.scrollToItem(0) }
+    LazyColumn(Modifier.fillMaxSize(),state=state,contentPadding=PaddingValues(16.dp,4.dp,16.dp,32.dp)) {
         item {
-            Cell(icons.FilterList,Sky,apps.find { it.pkg==vm.filter }?.app ?: "全部应用",value="筛选") { vm.popup=Popup.FILTER }
-            Spacer(Modifier.height(10.dp))
+            Panel {
+                Cell(icons.Apps,Sky,apps.find { it.pkg==vm.filter }?.app ?: "全部应用",
+                    value=if (vm.filter.isEmpty()) apps.size.toString()+" 个应用" else "切换") { vm.popup=Popup.FILTER }
+            }
+            Spacer(Modifier.height(12.dp))
         }
         if (logs.isEmpty()) item {
-            Empty(icons.History,"暂无记录","点击成功后会在这里显示应用、规则和时间。")
+            Panel { Empty(icons.History,"暂无记录",if(vm.query.isEmpty()) "跳过广告后，可在这里查看和管理触发规则。" else "换一个应用名或规则名试试。") }
         }
-        items(logs,key={it.id}) { e ->
-            Column(Modifier.animateItem()) {
+        items(logs,key={ it.id }) { e ->
+            Panel(Modifier.animateItem().padding(bottom=6.dp)) {
                 Cell(icons.FastForward,if (e.method=="节点点击") Green else Sky,e.app,e.ruleName,
                     stamp(e.time,"MM/dd HH:mm"),selected=vm.log?.id==e.id) { vm.log=e }
-                Line()
             }
         }
         if (logs.size==vm.limit) item { TextAction("加载更多") { vm.limit+=100 } }

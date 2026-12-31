@@ -6,14 +6,15 @@
 
 <p>
   <img src="docs/home.png" alt="手机端服务状态与统计" height="350">
+  <img src="docs/night.png" alt="夜间主题" height="350">
   <img src="docs/rules.png" alt="宽屏规则详情" height="350">
 </p>
 
 ## 首次使用
 
-1. 从 Releases 安装 APK，打开 SkipGram，点击首页的「开启自动跳过」。
+1. 从 Releases 安装 APK，打开 SkipGram，点击首页服务卡片内的「去开启」。
 2. 阅读权限说明，进入系统无障碍设置，在已下载的应用中选择 SkipGram 并启用。服务可读取活动窗口的节点属性并模拟点击。请只对可信安装包授权，随时可回到系统设置关闭服务。
-3. 首页会显示服务状态、今日和累计次数。首页开关可暂停匹配。若要查看常驻通知，在设置中打开通知开关并允许系统通知。
+3. 在首页可以暂停或恢复服务，切换近 7 天和 30 天的统计。点击柱形图可查看当天次数，点击上方数字可打开跳过记录。若要查看常驻通知，在设置中打开通知开关并允许系统通知。
 4. 遇到误触，请进入「记录」，选择具体记录后关闭对应规则，或将整个应用加入白名单。记录支持按应用过滤、应用名和规则名搜索。设置中可清空历史。
 5. 在 ColorOS 等系统中如遇后台服务频繁中断，可按「设置 → 后台运行指南」检查自启动管理和电池优化。系统可能限制侧载应用的无障碍授权、后台运行或通知展示。
 
@@ -21,7 +22,7 @@
 
 [内置文件](app/src/main/assets/default_rules.json) 包含中英文跳过关键词、倒计时变体，以及微信、哔哩哔哩、微博和网易云音乐的基础选择器。应用版本、广告 SDK 或无障碍节点变化可能导致规则失效。不会识别没有可访问节点的纯图片、视频或画布广告。
 
-打开「规则 → 新建自定义规则」。可按包名、Activity、文字、控件 ID 或内容描述配置。优先限定包名和具体页面，避免仅用“关闭”等宽泛文字。复杂规则可切换到 JSON5。以下示例仅匹配演示包中的启动页面。
+打开「规则 → 新建规则」。可按包名、Activity、文字、控件 ID 或内容描述配置。优先限定包名和具体页面，避免仅用“关闭”等宽泛文字。复杂规则可切换到 JSON5。以下示例仅匹配演示包中的启动页面。
 
 ~~~json5
 {
@@ -35,11 +36,11 @@
 }
 ~~~
 
-从右下角加号导入 JSON 或 JSON5，核对内容后保存。点开来源可编辑本地文件、导出原文或移除来源。大文件分段编辑，文件读取上限为 4 MiB。规则组可以开关，展开后可单独控制每条规则。
+点击底部导航中央的加号，选择「导入规则文件」，可导入 JSON 或 JSON5，核对内容后保存。点开来源可编辑本地文件、导出原文或移除来源。大文件分段编辑，文件读取上限为 4 MiB。规则组可以开关，展开后可单独控制每条规则。
 
 ### 订阅社区规则
 
-1. 在「规则」中选「添加订阅链接」，粘贴以 HTTPS 开头的 JSON5 文件直链。订阅可以决定点击目标，请检查内容、维护状态和发布者。
+1. 在「规则」中选「添加订阅」，粘贴以 HTTPS 开头的 JSON5 文件直链。订阅可以决定点击目标，请检查内容、维护状态和发布者。
 2. 可在界面填入 [AIsouler 示例](https://github.com/AIsouler/GKD_subscription)。该示例的 v406 已标注停止维护，默认不会自动添加。
 
 ~~~text
@@ -47,7 +48,7 @@ https://raw.githubusercontent.com/AIsouler/GKD_subscription/main/dist/AIsouler_g
 ~~~
 
 3. 选择「添加」后查看可识别与已忽略的条数。点击来源可搜索应用、包名和规则组。来源、应用、组和单条规则有独立开关。全局白名单优先于所有来源。
-4. 详情页可手动刷新。开启自动更新后，WorkManager 在联网时按约 24 小时周期刷新启用的订阅，具体时机由系统调度。下载或解析失败会保留原文件。
+4. 详情页可手动刷新。只有打开「自动更新订阅」且存在已启用的远程订阅时，才会通过 Android JobScheduler 注册联网刷新任务。周期约 24 小时，具体时机由系统调度。下载或解析失败会保留原文件。
 
 ### GKD 支持范围
 
@@ -65,11 +66,17 @@ https://raw.githubusercontent.com/AIsouler/GKD_subscription/main/dist/AIsouler_g
 
 ## 界面与折叠屏
 
-日间蓝色 ActionBar、夜间蓝主题、通栏分组、弹簧开关和圆角面板由 Jetpack Compose 实现。窄于 600dp 时使用手机单栏，达到 600dp 时默认左侧占 38%，右侧显示统计、规则详情、日志或设置。WindowInfoTracker 提供折叠特征时优先让开铰链，横向折叠时优先使用面积较大的一侧。浮窗在可用面板内居中。
+v1.1 的卡片层级、描边与间距参考 [OpenUI](https://github.com/thesysdev/openui) 的设计，保留 Telegram 风格的蓝色强调色、分组列表与弹簧开关。图标、服务状态插画和交互图表都用 Jetpack Compose 在本机绘制，无需引入 OpenUI 运行库。首页右上角可切换日间和夜间，在「设置 → 外观」中可以选择跟随系统。
+
+窄于 600dp 时使用手机单栏，达到 600dp 时默认左侧占 38%，右侧显示统计、规则详情、日志或设置。WindowInfoTracker 提供折叠特征时优先让开铰链，横向折叠时优先使用面积较大的一侧。浮窗在可用面板内居中。
 
 Activity 处理屏幕大小、布局、密度和方向变化。ViewModel 保存选中项、编辑草稿和当前下载。折叠和展开可继续操作，进程被终止后未保存内容可能丢失。服务会在配置变化时使旧扫描失效，清理临时节点。手势仅使用点击前重新读取的屏幕坐标。
 
-<img src="docs/night.png" alt="夜间蓝主题与后台运行指南" width="690">
+## 体积与性能
+
+- 通用 APK 保留各 CPU 架构。使用 R8 和资源裁剪，压缩原生库，只打包中英文翻译资源。APK 的下载大小与系统安装后的存储占用有所区别。
+- 对同一份规则复用相同的选择器。当前应用、规则来源或开关发生变化时重新筛选规则，缓存中不存放无障碍节点或点击坐标。规则已耗尽时提前停止处理，只有关键词匹配时跳过构建节点树。
+- 统计日期通过系统事件更新。趋势图、通知计数按需查询，订阅和历史搜索会合并连续输入，减少后台查询和重复解析。
 
 ## 隐私与权限
 
@@ -98,7 +105,7 @@ sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
 请安全备份首发密钥。固定签名是持续覆盖更新的必要条件。Gradle 优先读取环境变量 `SKIPGRAM_STORE_FILE`、`SKIPGRAM_STORE_PASSWORD`、`SKIPGRAM_KEY_ALIAS`、`SKIPGRAM_KEY_PASSWORD`。本地也可使用忽略目录 `.local-signing/` 下的 `skipgram.p12` 和 `password`，别名为 `skipgram`。均未配置时，本地构建使用开发签名。请勿提交签名材料或分享包含该目录的项目压缩包。
 
-[发布工作流](.github/workflows/release.yml) 在推送版本标签时运行单元测试、构建并签名 APK，创建 GitHub Release。仅当没有配置密钥时生成临时签名。初次正式发布前，维护者应在仓库 Settings → Secrets and variables → Actions 中配置以下 Secrets。
+[发布工作流](.github/workflows/release.yml) 在推送版本标签时运行单元测试、构建并签名 APK，创建 GitHub Release。仅当没有配置密钥时生成临时签名。要用 CI 签署可覆盖安装的后续版本，维护者应在仓库 Settings → Secrets and variables → Actions 中配置以下 Secrets。
 
 | Secret | 内容 |
 | --- | --- |
@@ -108,10 +115,10 @@ sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 | SKIPGRAM_KEY_PASSWORD | 私钥密码 |
 
 ~~~sh
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.1.1
+git push origin v1.1.1
 ~~~
 
-CI 以标签生成应用版本号，保留同一标签已发布的 APK。手动构建其他版本时使用 `./gradlew assembleRelease -PreleaseVersion=1.0.1`。临时签名无法覆盖安装首发版，请勿用其分发常规更新。
+CI 以标签生成应用版本号，保留同一标签已发布的 APK。手动构建其他版本时使用 `./gradlew assembleRelease -PreleaseVersion=1.1.1`。临时签名无法覆盖安装首发版，请勿用其分发常规更新。
 
 SkipGram 是独立开源项目，与 Telegram、GKD 或其社区订阅作者无隶属关系。

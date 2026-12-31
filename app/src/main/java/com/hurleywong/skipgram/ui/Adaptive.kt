@@ -35,7 +35,11 @@ import androidx.window.layout.*
             else Modifier.padding(start = left + gap)
         } else Modifier
         Row(Modifier.padding(top = safeTop, bottom = safeBottom).then(single).fillMaxSize()) {
-            Box(if (wide) Modifier.width(left).fillMaxHeight() else Modifier.fillMaxSize()) { master(wide) }
+            Box(if (wide) Modifier.width(left).fillMaxHeight() else Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalNarrow provides (if (wide) left < 350.dp else this@BoxWithConstraints.maxWidth < 350.dp)) {
+                    master(wide)
+                }
+            }
             if (wide) {
                 Spacer(Modifier.width(gap).fillMaxHeight().background(tg.line))
                 Box(Modifier.weight(1f).fillMaxHeight()) { detail() }

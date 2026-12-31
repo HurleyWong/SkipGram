@@ -91,7 +91,12 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 model.messages.collect { Toast.makeText(this@MainActivity,it,Toast.LENGTH_LONG).show() }
             }
-            TelegramTheme(night) { Shell(this,model,options) }
+            androidx.compose.runtime.SideEffect {
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
+                bars.isAppearanceLightStatusBars = !night
+                bars.isAppearanceLightNavigationBars = !night
+            }
+            SkipTheme(night) { Shell(this,model,options) }
         }
     }
 }

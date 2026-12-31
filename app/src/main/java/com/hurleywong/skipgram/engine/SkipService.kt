@@ -14,10 +14,12 @@ import com.hurleywong.skipgram.MainActivity
 import com.hurleywong.skipgram.R
 import com.hurleywong.skipgram.data.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.*
 
 private typealias Info = AccessibilityNodeInfo
+private const val DEBOUNCE_MS = 110L
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SkipService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var generation = 0
@@ -29,6 +31,8 @@ class SkipService : AccessibilityService() {
     private var dirty = false
     private var lastClick = 0L
     private var tapping = false
+    private val selection = ActiveRules()
+    private var allowed = false
     private val hits = mutableMapOf<String,Pair<Int,Long>>()
     private val notices by lazy { getSystemService(NotificationManager::class.java) }
     private val lock by lazy { getSystemService(KeyguardManager::class.java) }
@@ -38,15 +42,20 @@ class SkipService : AccessibilityService() {
         store.connected.value = true
         notices.createNotificationChannel(NotificationChannel("service","跳过状态",NotificationManager.IMPORTANCE_LOW))
         scope.launch {
-            combine(store.options,store.today) { options, count -> options to count }.collect { (o,count) ->
-                if (!o.notice || !notices.areNotificationsEnabled()) {
+            store.options.map { it.notice to it.active }.distinctUntilChanged()
+                .flatMapLatest { (visible,active) ->
+                    if (visible && notices.areNotificationsEnabled()) store.today.map { active to it }
+                    else flowOf(null)
+                }.collect { status ->
+                if (status == null) {
                     notices.cancel(1)
                 } else {
+                    val (active,count) = status
                     val open = PendingIntent.getActivity(this@SkipService,0,
                         Intent(this@SkipService,MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
                     val note = Notification.Builder(this@SkipService,"service")
                         .setSmallIcon(R.drawable.ic_status).setOngoing(true).setOnlyAlertOnce(true)
-                        .setContentTitle(if (o.active) "SkipGram 正在运行" else "SkipGram 已暂停")
+                        .setContentTitle(if (active) "SkipGram 正在运行" else "SkipGram 已暂停")
                         .setContentText("今日已跳过 $count 次").setContentIntent(open).build()
                     runCatching { notices.notify(1,note) }
                 }
@@ -58,6 +67,7 @@ class SkipService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
         val app = event.packageName?.toString() ?: return
+        val previous = generation
         if (pkg != app || window != event.windowId) {
             generation++
             if (pkg != app) {
@@ -75,13 +85,20 @@ class SkipService : AccessibilityService() {
                 generation++
             }
         }
-        if (!allowedWindow(pkg,activity) || !store.options.value.active) return
+        if (previous != generation) allowed = allowedWindow(pkg,activity)
+        if (!allowed || tapping) return
+        // Check at the earliest scan time so delays that expire during debounce still run.
+        val due = elapsedRealtime() + DEBOUNCE_MS
+        if (due - lastClick < 1100) return
+        val rules = selection.forApp(pkg,store.sources.value,store.options.value)
+        // An exhausted splash rule should not wake a scan on each scroll event.
+        if (rules.none { eligible(it,due) }) return
         dirty = true
         if (worker?.isActive == true) return
         // Conflate bursts without starving continuous countdowns.
         worker = scope.launch {
             while (dirty) {
-                delay(110)
+                delay(DEBOUNCE_MS)
                 dirty = false
                 try { scan() } catch (e: CancellationException) { throw e }
                 catch (_: RuntimeException) { /* A moving window can invalidate a node mid-query. */ }
@@ -89,57 +106,67 @@ class SkipService : AccessibilityService() {
         }
     }
 
+    private fun eligible(rule: Rule, time: Long): Boolean {
+        val hit = hits[rule.id]
+        return (hit == null || (hit.first < rule.maximum && time-hit.second >= rule.cooldown)) &&
+            rule.applies(pkg,activity,time-started)
+    }
+
     private suspend fun scan() {
         val app = pkg
         val epoch = generation
         val time = elapsedRealtime()
-        if (lock.isKeyguardLocked || tapping || time-lastClick < 1100 || !allowedWindow(app,activity)) return
+        if (!allowed || tapping || time-lastClick < 1100) return
         val options = store.options.value
         val sources = store.sources.value
-        val candidates = sources.rulesFor(app,options).filter { rule ->
-            val hit = hits[rule.id]
-            rule.applies(app,activity,time-started) && (hit == null ||
-                (hit.first < rule.maximum && time-hit.second >= rule.cooldown))
-        }
-        if (candidates.isEmpty()) return
+        val candidates = selection.forApp(app,sources,options).filter { eligible(it,time) }
+        if (candidates.isEmpty() || lock.isKeyguardLocked) return
+        val onlyWords = candidates.size == 1 && candidates[0].keyword != null
         val expected = window
-        val collected = mutableListOf<Info>()
+        val collected = ArrayList<Info>(64)
         try {
             val result = withContext(Dispatchers.IO) {
                 val root = rootInActiveWindow ?: return@withContext null
                 collected.add(root)
                 if (root.packageName?.toString() != app || root.windowId != expected) return@withContext null
-                val nodes = ArrayList<Node>()
-                val info = HashMap<Node,Info>()
-                val queue = ArrayDeque<Triple<Info,Node?,Int>>()
-                queue.add(Triple(root,null,0))
+                val nodes = ArrayList<Node>(64)
+                // Parallel arrays keep the BFS order without a Triple and a hash entry per node.
+                val parents = if (onlyWords) null else arrayOfNulls<Node>(220)
+                val indices = if (onlyWords) null else IntArray(220)
+                val bounds = Rect()
                 var partial = false
-                while (queue.isNotEmpty()) {
+                var cursor = 0
+                while (cursor < collected.size) {
                     ensureActive()
                     if (elapsedRealtime()-time > 380) { partial = true; break }
-                    val (x,parent,index) = queue.removeFirst()
+                    val slot = cursor++
+                    val x = collected[slot]
                     if (x.isPassword) return@withContext null
                     if (x.packageName?.toString() != app) continue
-                    val bounds = Rect()
-                    x.getBoundsInScreen(bounds)
-                    val n = Node(x.text?.take(256)?.toString(), x.contentDescription?.take(256)?.toString(),
-                        x.viewIdResourceName, x.className?.toString().orEmpty(), x.isClickable,
-                        x.isVisibleToUser, x.isEnabled && !x.isEditable, index, parent,
-                        x.childCount, bounds.width(), bounds.height())
-                    if (protectedText(n.text) || protectedText(n.desc)) return@withContext null
-                    nodes.add(n)
-                    info[n] = x
+                    val text = x.text?.take(256)?.toString()
+                    val desc = x.contentDescription?.take(256)?.toString()
+                    if (protectedText(text) || protectedText(desc)) return@withContext null
+                    // Read text on every node for the exclusions. Skip geometry and tree construction
+                    // on a keyword-only scan. Child and screen coordinates are never cached.
+                    val n = if (onlyWords && text == null && desc == null) null else {
+                        if (!onlyWords) x.getBoundsInScreen(bounds)
+                        Node(text,desc,x.viewIdResourceName,if (onlyWords) "" else x.className?.toString().orEmpty(),
+                            x.isClickable,x.isVisibleToUser,x.isEnabled && !x.isEditable,
+                            indices?.get(slot) ?: 0, parents?.get(slot),x.childCount,
+                            bounds.width(),bounds.height(),slot).also { nodes.add(it) }
+                    }
                     for (i in 0 until x.childCount) {
                         if (collected.size >= 220) { partial = true; break }
                         val child = x.getChild(i) ?: continue
+                        parents?.set(collected.size,n)
+                        indices?.set(collected.size,i)
                         collected.add(child)
-                        queue.add(Triple(child,n,i))
                     }
                 }
                 for (rule in candidates) {
                     if (partial && rule.except.isNotEmpty()) continue
                     val target = runCatching { rule.find(nodes) }.getOrNull() ?: continue
-                    return@withContext Triple(rule,target,info.getValue(target))
+                    return@withContext Triple(rule,target,collected[target.slot])
                 }
                 null
             } ?: return
@@ -194,6 +221,8 @@ class SkipService : AccessibilityService() {
     private fun reset() {
         generation++
         worker?.cancel()
+        selection.clear()
+        allowed=false
         dirty = false
         pkg = ""
         window = -1

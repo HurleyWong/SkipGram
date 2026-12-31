@@ -4,8 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.*
 import androidx.lifecycle.*
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonObject
+import org.json.JSONObject
 import com.hurleywong.skipgram.data.*
 import com.hurleywong.skipgram.engine.*
 import de.marhali.json5.Json5
@@ -21,14 +20,14 @@ data class Draft(val id: String? = null, val name: String = "", val pkg: String 
     val code: String? = null) {
     fun raw(): String {
         if (code != null) return code
-        val o = JsonObject().apply {
-            addProperty("name", name.trim().ifEmpty { "自定义跳过" })
-            addProperty("appId",pkg.trim().ifEmpty { ALL })
-            if (activity.isNotBlank()) addProperty("activityIds",activity.trim())
-            addProperty("matches",selector.trim())
-            addProperty("action",if (center) "clickCenter" else "click")
+        val o = JSONObject().apply {
+            put("name", name.trim().ifEmpty { "自定义跳过" })
+            put("appId",pkg.trim().ifEmpty { ALL })
+            if (activity.isNotBlank()) put("activityIds",activity.trim())
+            put("matches",selector.trim())
+            put("action",if (center) "clickCenter" else "click")
         }
-        return GsonBuilder().disableHtmlEscaping().setPrettyPrinting().create().toJson(o)
+        return o.toString(2)
     }
     fun form(): Draft {
         val o = Json5().parse(raw()).asJson5Object
@@ -40,7 +39,7 @@ data class Draft(val id: String? = null, val name: String = "", val pkg: String 
     }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class AppModel(app: Application) : AndroidViewModel(app) {
     val repo = app.store
     private val notices = Channel<String>(Channel.BUFFERED)
@@ -61,14 +60,24 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var saving by mutableStateOf(false)
     var filter by mutableStateOf("")
     var limit by mutableIntStateOf(100)
-    val logs = snapshotFlow { Triple(filter, query,limit) }
-        .flatMapLatest { (pkg,q,n) -> repo.events.recent(pkg,q,n) }
-        .stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),emptyList())
-    val apps = repo.events.apps().stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),emptyList())
-    val today = repo.today.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),0)
-    val total = repo.events.count(0).stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),0)
-    val week = repo.week.stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),emptyList())
-    init { viewModelScope.launch { repo.options.map { it.auto }.distinctUntilChanged().collect { app.scheduleRefresh(it) } } }
+    var range by mutableIntStateOf(7)
+    private val visible = SharingStarted.WhileSubscribed(3500)
+    val logs = snapshotFlow { Triple(filter,query.trim(),limit) }
+        .debounce { if (it.second.isEmpty()) 0L else 175L }
+        .flatMapLatest { (pkg,q,n) ->
+            when {
+                q.isNotEmpty() -> repo.events.recent(pkg,q,n)
+                pkg.isNotEmpty() -> repo.events.inApp(pkg,n)
+                else -> repo.events.latest(n)
+            }
+        }.flowOn(Dispatchers.IO).stateIn(viewModelScope,visible,emptyList())
+    val apps = flow { emitAll(repo.events.apps()) }.flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope,visible,emptyList())
+    val today = repo.today
+    val total = flow { emitAll(repo.events.count(0)) }.flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope,visible,0)
+    val trend = snapshotFlow { range }.flatMapLatest { repo.trend(it) }
+        .stateIn(viewModelScope,visible,emptyList())
 
     fun go(target: Page, id: String = "") {
         page = target
@@ -82,6 +91,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
     fun select(id: String) { selected = id; sourceQuery = "" }
     fun dismiss() {
+        if (popup==Popup.EDIT && !saving) draft=Draft()
         if (popup==Popup.UPDATE) updater.cancel()
         if (!saving) popup = Popup.NONE
     }
@@ -110,13 +120,20 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
         popup = Popup.EDIT
     }
-    fun asForm() { task { draft = draft.form() } }
+    fun asForm() {
+        val current = draft
+        task {
+            val converted = withContext(Dispatchers.Default) { current.form() }
+            if (popup==Popup.EDIT && current===draft) draft=converted
+        }
+    }
     private fun perform(block: suspend () -> Source) {
         if (saving) return
         saving = true
         task {
             try {
                 val item = block()
+                draft=Draft()
                 go(Page.RULES,item.id)
                 message("已保存 " + item.count + " 条规则" + if (item.skipped == 0) "" else "，忽略 " + item.skipped + " 条")
             } finally { saving = false }
@@ -139,10 +156,6 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun importFile(uri: Uri) { task {
         val body = withContext(Dispatchers.IO) {
             requireNotNull(repo.context.contentResolver.openInputStream(uri)).readRuleFile()
-        }
-        if (body.length > 65_536) {
-            val item = withContext(Dispatchers.IO) { RuleParser.parse("import",body) }
-            message("已读取 " + item.count + " 条规则，保存后生效")
         }
         edit(raw=body)
     } }

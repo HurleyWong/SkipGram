@@ -7,11 +7,16 @@ class Node(
     val text: String? = null, val desc: String? = null, val id: String? = null,
     val name: String = "", val clickable: Boolean = false, val visible: Boolean = true,
     val enabled: Boolean = true, val index: Int = 0, val parent: Node? = null,
-    val count: Int = 0, val width: Int = 0, val height: Int = 0
+    val count: Int = 0, val width: Int = 0, val height: Int = 0, val slot: Int = -1
 ) {
-    val children = mutableListOf<Node>()
+    private var links: MutableList<Node>? = null
+    val children: List<Node> get() = links.orEmpty()
+    private fun attach(node: Node) {
+        val list = links ?: ArrayList<Node>(count.coerceIn(1,32)).also { links=it }
+        list.add(node)
+    }
     val vid = id?.substringAfterLast('/')
-    init { parent?.children?.add(this) }
+    init { parent?.attach(this) }
     fun attr(key: String): String? = when (key) {
         "text" -> text
         "desc" -> desc
@@ -69,6 +74,7 @@ class Selector(val source: String) {
     }
 
     fun find(nodes: List<Node>): Node? {
+        if (parts.size == 1) return nodes.firstOrNull(parts[0].test)
         var budget = 4096
         fun visit(i: Int, n: Node, picked: Node?): Node? {
             require(--budget >= 0) { "超出选择器计算上限" }
@@ -82,6 +88,10 @@ class Selector(val source: String) {
     }
 
     private class Parser(val s: String) {
+        companion object {
+            val sample = Node()
+            val ops = listOf("!=","^=","$=","*=","~=","<=",">=","=",">","<")
+        }
         var pos = 0
         fun space() { while (s.getOrNull(pos)?.isWhitespace() == true) pos++ }
         fun done(): Boolean { space(); return pos == s.length }
@@ -107,7 +117,7 @@ class Selector(val source: String) {
                 require(take("]")) { "属性表达式错误" }
             }
             require(name.isNotEmpty() || tests.isNotEmpty()) { "缺少节点条件" }
-            return Part(mark) { n -> tests.all { it(n) } }
+            return if (tests.size==1) Part(mark,tests[0]) else Part(mark) { n -> tests.all { it(n) } }
         }
         fun relation(): Relation {
             val op = listOf("<<",">>","<",">","+","-").first { take(it) }
@@ -125,11 +135,13 @@ class Selector(val source: String) {
             require(depth <= 12)
             val list = mutableListOf(and(depth))
             while (take("||")) list.add(and(depth))
+            if (list.size == 1) return list.single()
             return { n -> list.any { it(n) } }
         }
         fun and(depth: Int): Predicate {
             val list = mutableListOf(atom(depth))
             while (take("&&")) list.add(atom(depth))
+            if (list.size == 1) return list.single()
             return { n -> list.all { it(n) } }
         }
         fun atom(depth: Int): Predicate {
@@ -141,8 +153,8 @@ class Selector(val source: String) {
             }
             require(!negate)
             val key = word()
-            Node().attr(key)
-            val op = listOf("!=","^=","$=","*=","~=","<=",">=","=",">","<").first { take(it) }
+            sample.attr(key)
+            val op = ops.first { take(it) }
             space()
             val quote = s[pos]
             val value = if (quote == '"' || quote == '\'') {

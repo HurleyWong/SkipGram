@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      BUILD_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v1.0.0' || github.ref_name }}
+      BUILD_TAG: ${{ github.event_name == 'workflow_dispatch' && 'v1.1.0' || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
         with:

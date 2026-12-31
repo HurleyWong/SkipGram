@@ -2,12 +2,16 @@ package com.hurleywong.skipgram.data
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.channels.awaitClose
 import android.util.AtomicFile
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.*
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import org.json.JSONObject
 import com.hurleywong.skipgram.engine.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -28,6 +32,10 @@ data class AppCount(val pkg: String, val app: String, val total: Int)
 data class DayCount(val day: String, val total: Int)
 @Dao interface Events {
     @Insert suspend fun add(row: Event)
+    @Query("SELECT * FROM events ORDER BY time DESC LIMIT :limit")
+    fun latest(limit: Int): Flow<List<Event>>
+    @Query("SELECT * FROM events WHERE pkg = :pkg ORDER BY time DESC LIMIT :limit")
+    fun inApp(pkg: String, limit: Int): Flow<List<Event>>
     @Query("SELECT * FROM events WHERE (:pkg = '' OR pkg = :pkg) AND (app LIKE '%' || :query || '%' OR ruleName LIKE '%' || :query || '%' OR pkg LIKE '%' || :query || '%') ORDER BY time DESC LIMIT :limit")
     fun recent(pkg: String, query: String, limit: Int): Flow<List<Event>>
     @Query("SELECT pkg, MAX(app) AS app, COUNT(*) AS total FROM events GROUP BY pkg ORDER BY total DESC")
@@ -72,12 +80,23 @@ class Store(val context: Context) {
             it[stringPreferencesKey("theme")] ?: "跟随系统", it[stringSetPreferencesKey("off")].orEmpty(),
             it[stringSetPreferencesKey("on")].orEmpty())
     }.stateIn(scope, SharingStarted.Eagerly, Options(active = false))
-    val events = Room.databaseBuilder(context, History::class.java, "history.db").build().events()
-    val day = flow {
-        while (true) { emit(LocalDate.now()); delay(30_000) }
-    }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(5000), LocalDate.now())
-    val today = day.flatMapLatest { events.count(it.millis()) }
-    val week = day.flatMapLatest { events.days(it.minusDays(6).millis()) }
+    val events by lazy { Room.databaseBuilder(context, History::class.java, "history.db").build().events() }
+    val day = callbackFlow {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) { trySend(LocalDate.now()) }
+        }
+        val actions = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, actions, ContextCompat.RECEIVER_NOT_EXPORTED)
+        trySend(LocalDate.now())
+        awaitClose { context.unregisterReceiver(receiver) }
+    }.stateIn(scope, SharingStarted.WhileSubscribed(5000), LocalDate.now())
+    val today = day.flatMapLatest { events.count(it.millis()) }.flowOn(Dispatchers.IO)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0)
+    fun trend(days: Int) = day.flatMapLatest { events.days(it.minusDays(days - 1L).millis()) }.flowOn(Dispatchers.IO)
     private val dir = File(context.filesDir, "rules")
     private val guard = Mutex()
     private val data = MutableStateFlow<List<Source>>(emptyList())
@@ -88,6 +107,17 @@ class Store(val context: Context) {
 
     fun start() {
         scope.launch {
+            ready()
+            val migrated = booleanPreferencesKey("scheduleMigrated")
+            if (pref.data.first()[migrated] != true) {
+                context.retireOldRefreshJobs()
+                pref.edit { it[migrated]=true }
+            }
+            combine(sources, options) { files, prefs ->
+                prefs.auto && files.any { it.url.isNotEmpty() && prefs.enabled(it.id) }
+            }.distinctUntilChanged().collect { context.scheduleRefresh(it) }
+        }
+        scope.launch {
             try {
                 dir.mkdirs()
                 val builtin = context.assets.open("default_rules.json").bufferedReader().use { it.readText() }
@@ -96,9 +126,9 @@ class Store(val context: Context) {
                 data.value = listOf(RuleParser.parse(BUILTIN,builtin)) + files.mapNotNull { name ->
                     runCatching {
                         val content = AtomicFile(File(dir,name)).readFully().toString(Charsets.UTF_8)
-                        val o = JsonParser.parseString(content).asJsonObject
-                        RuleParser.parse(name.removeSuffix(".json"),o["raw"].asString,
-                            o["url"].asString,o["time"].asLong)
+                        val o = JSONObject(content)
+                        RuleParser.parse(name.removeSuffix(".json"),o.getString("raw"),
+                            o.getString("url"),o.getLong("time"))
                     }.getOrNull()
                 }
             } finally { loaded.complete(Unit) }
@@ -124,10 +154,13 @@ class Store(val context: Context) {
             val id = existing ?: UUID.randomUUID().toString()
             require(existing == null || (id != BUILTIN && data.value.any { it.id == id })) { "规则已删除" }
             require(url.isBlank() || data.value.none { it.url == url && it.id != id }) { "订阅已存在" }
-            val item = RuleParser.parse(id,raw,url,System.currentTimeMillis())
+            val old = data.value.find { it.id == existing }
+            val item = if (old != null && old.url == url && old.raw == raw) {
+                Source(id,old.name,old.raw,url,old.groups,old.skipped,System.currentTimeMillis())
+            } else RuleParser.parse(id,raw,url,System.currentTimeMillis())
             val file = AtomicFile(File(dir,"$id.json"))
-            val body = JsonObject().apply {
-                addProperty("raw",raw); addProperty("url",url); addProperty("time",item.modified)
+            val body = JSONObject().apply {
+                put("raw",raw); put("url",url); put("time",item.modified)
             }.toString().toByteArray()
             val stream = file.startWrite()
             try { stream.write(body); file.finishWrite(stream) }
@@ -155,12 +188,37 @@ class Store(val context: Context) {
 fun List<Source>.rulesFor(pkg: String, options: Options): List<Rule> {
     if (!options.active || !options.enabled("app/$pkg")) return emptyList()
     val out = mutableListOf<Rule>()
-    for (scope in listOf(pkg,ALL)) for (s in sortedBy { if (it.local) 0 else if (it.id == BUILTIN) 2 else 1 }) {
+    val ordered = if (size < 2) this else sortedBy { if (it.local) 0 else if (it.id == BUILTIN) 2 else 1 }
+    for (scope in listOf(pkg,ALL)) for (s in ordered) {
         if (!options.enabled(s.id) || !options.enabled(s.id + "/" + pkg)) continue
         for (g in s.byApp[scope].orEmpty()) {
             if (!options.enabled(g.id,g.enabled)) continue
-            out.addAll(g.rules.filter { options.enabled(it.id,it.enabled) })
+            g.rules.filterTo(out) { options.enabled(it.id,it.enabled) }
         }
     }
     return out
+}
+
+/** Main-thread cache of rule definitions only. Window nodes and screen positions never enter it. */
+class ActiveRules {
+    private var sources: List<Source>? = null
+    private var options: Options? = null
+    private var pkg = ""
+    private var compiled: List<Rule> = emptyList()
+
+    fun forApp(app: String, files: List<Source>, prefs: Options): List<Rule> {
+        if (app != pkg || files !== sources || prefs !== options) {
+            compiled = files.rulesFor(app,prefs)
+            pkg=app
+            sources=files
+            options=prefs
+        }
+        return compiled
+    }
+
+    fun clear() {
+        compiled=emptyList()
+        options=null
+        sources=null
+    }
 }

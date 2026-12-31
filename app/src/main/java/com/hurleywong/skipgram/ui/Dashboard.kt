@@ -8,16 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -29,10 +25,17 @@ import com.hurleywong.skipgram.engine.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 
-import androidx.compose.ui.res.painterResource
-import com.hurleywong.skipgram.R
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
-@Composable fun Empty(icon: ImageVector, title: String, detail: String) {
+@Composable fun Empty(icon: Glyph, title: String, detail: String) {
     Column(Modifier.fillMaxWidth().padding(24.dp,48.dp),horizontalAlignment=Alignment.CenterHorizontally) {
         Box(Modifier.size(80.dp).background(tg.accent.copy(.12f),CircleShape),Alignment.Center) {
             Icon(icon,null,Modifier.size(40.dp),tg.accent)
@@ -44,100 +47,197 @@ import com.hurleywong.skipgram.R
     }
 }
 
-@Composable private fun Metrics(vm: AppModel) {
+/** Geometric shield, orbit and fast-forward mark. Rebuild drawing geometry only on resize. */
+@Composable private fun ServiceArt(running: Boolean, modifier: Modifier) {
+    Box(modifier.drawWithCache {
+        val unit=size.minDimension/160f
+        val center=Offset(80f,80f)
+        val silhouette=Path().apply {
+            moveTo(80f,26f); cubicTo(92f,36f,114f,42f,125f,44f)
+            lineTo(125f,76f); cubicTo(125f,103f,104f,123f,80f,135f)
+            cubicTo(56f,123f,35f,103f,35f,76f); lineTo(35f,44f)
+            cubicTo(46f,42f,68f,36f,80f,26f); close()
+        }
+        val check=Path().apply { moveTo(61f,80f); lineTo(75f,94f); lineTo(101f,65f) }
+        val mark=Path().apply {
+            moveTo(59f,61f); quadraticTo(59f,58f,62f,60f); lineTo(90f,78f)
+            quadraticTo(93f,80f,90f,82f); lineTo(62f,100f); quadraticTo(59f,102f,59f,99f)
+            lineTo(59f,85f); lineTo(76f,80f); lineTo(59f,75f); close()
+        }
+        val glaze=Brush.linearGradient(listOf(Color.White.copy(.49f),Color.White.copy(.07f)),
+            Offset(36f,28f),Offset(105f,135f))
+        val halo=Brush.radialGradient(listOf(Color(0x6674EAFF),Color.Transparent),center,106f)
+        val points=listOf(Offset(12f,44f),Offset(137f,111f),Offset(144f,28f),Offset(20f,124f))
+        onDrawBehind {
+            scale(unit,unit,Offset.Zero) {
+                drawCircle(halo,106f,center)
+                for (r in 64..141 step 22) drawCircle(Color.White.copy(.14f),r.toFloat(),center,style=Stroke(.85f))
+                rotate(-28f,center) { drawOval(Color.White.copy(.4f),Offset(-18f,49f),Size(196f,62f),style=Stroke(1f)) }
+                points.forEachIndexed { i,p ->
+                    drawCircle(Color.White.copy(.27f),if(i%2==0) 5f else 3f,p)
+                    drawCircle(Color.White,if(i%2==0) 2.4f else 1.4f,p)
+                }
+                drawPath(silhouette,Color(0xFF4676F2))
+                drawPath(silhouette,glaze)
+                drawPath(silhouette,Color.White.copy(.86f),style=Stroke(2.2f,join=StrokeJoin.Round))
+                scale(.84f,.84f,center) {
+                    drawPath(silhouette,Color.White.copy(.42f),style=Stroke(1.3f))
+                }
+                if (running) drawPath(check,Color.White,style=Stroke(8f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+                else {
+                    drawPath(mark,Color.White)
+                    drawLine(Color.White,Offset(99f,63f),Offset(99f,97f),7f,StrokeCap.Round)
+                }
+            }
+        }
+    })
+}
+
+@Composable private fun ServicePanel(vm: AppModel,o: Options) {
+    val connected by vm.repo.connected.collectAsStateWithLifecycle()
+    val running=connected && o.active
+    val narrow=LocalNarrow.current
+    val title=when { running->"自动跳过已开启"; connected->"自动跳过已暂停"; else->"开启自动跳过" }
+    val detail=when { running->"正在本机识别广告按钮"; connected->"已暂停识别和点击"; else->"授权无障碍服务后即可使用" }
+    val action=when { running->"暂停服务"; connected->"恢复服务"; else->"去开启" }
+    fun change() { if (connected) vm.flag("active",!running) else vm.popup=Popup.HELP }
+    val night=tg.night
+    val brush=remember(night) { Brush.linearGradient(if(night)
+        listOf(Color(0xFF183E99),Color(0xFF3F65DD)) else listOf(Color(0xFF2556D9),Color(0xFF4375F4),Color(0xFF6094FF))) }
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(brush)
+        .clickable(role=Role.Button,onClickLabel=action) { change() }) {
+        ServiceArt(running,Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (narrow) .32f else .41f).wrapContentWidth(Alignment.End).widthIn(max=170.dp)
+            .aspectRatio(1f))
+        Column(Modifier.padding(horizontal=if(narrow) 15.dp else 20.dp,vertical=17.dp)
+            .fillMaxWidth(if(narrow) .72f else .66f)) {
+            Label(title,if (narrow) 18 else 21,Color.White,FontWeight.Bold)
+            Label(detail,if(narrow) 12 else 13,Color.White.copy(.89f),modifier=Modifier.padding(top=4.dp))
+            Row(Modifier.padding(top=17.dp).clip(RoundedCornerShape(11.dp)).background(Color.White)
+                .padding(start=14.dp,end=11.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically) {
+                Label(action,14,Color(0xFF2555CC),FontWeight.SemiBold)
+                Spacer(Modifier.width(5.dp))
+                Icon(if(running) icons.Pause else icons.Next,null,Modifier.size(15.dp),Color(0xFF2555CC))
+            }
+        }
+    }
+}
+
+@Composable fun Home(host: MainActivity,vm: AppModel,o: Options,wide: Boolean) {
+    val sources by vm.repo.sources.collectAsStateWithLifecycle()
+    val count = remember(sources) { sources.sumOf { it.count } }
+    val apps = remember(o.off) { o.off.count { it.startsWith("app/") } }
+    // This dashboard has at most four fixed sections. Only variable-length screens need
+    // subcomposition, item providers and prefetching from LazyColumn.
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(start=16.dp,end=16.dp,top=4.dp,bottom=24.dp),
+        verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        ServicePanel(vm,o)
+        if (!wide) Summary(vm)
+        Panel {
+            Cell(icons.Layers,Sky,"规则与订阅",value="$count 条规则") { vm.go(Page.RULES) }
+            Line()
+            Cell(icons.History,Purple,"跳过记录") { vm.go(Page.LOGS) }
+            Line()
+            Cell(icons.Shield,Green,"应用白名单",value=if(apps>0) "$apps 个应用" else "") { vm.go(Page.SETTINGS,"apps") }
+        }
+        Panel {
+            Cell(icons.Notifications,Gold,"常驻通知",checked=o.notice,onToggle=host::notice)
+            Line()
+            Cell(icons.RocketLaunch,Sky,"后台运行指南") { vm.go(Page.SETTINGS,"guide") }
+        }
+    }
+}
+
+@Composable private fun Summary(vm: AppModel) {
     val today by vm.today.collectAsStateWithLifecycle()
     val total by vm.total.collectAsStateWithLifecycle()
-    val week by vm.week.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxWidth().background(tg.card).clickable { vm.go(Page.LOGS) }.padding(vertical=19.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        listOf("今日跳过" to today,"近 7 天" to week.sumOf { it.total },"累计跳过" to total)
-            .forEachIndexed { i,(name,count) ->
-                if (i>0) Spacer(Modifier.height(34.dp).width(1.dp).background(tg.line))
-                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Label(count.toString(),26,if (i==0) tg.link else tg.ink,FontWeight.SemiBold,lines=1)
-                    Label(name,12,tg.sub,lines=1)
+    val data by vm.trend.collectAsStateWithLifecycle()
+    val date by vm.repo.day.collectAsStateWithLifecycle()
+    val range = vm.range
+    val (dates,counts) = remember(data,date,range) {
+        val labels=(range-1 downTo 0).map { date.minusDays(it.toLong()) }
+        val entries=data.associate { it.day to it.total }
+        labels to labels.map { entries[it.toString()] ?: 0 }
+    }
+    Panel {
+        Row(Modifier.fillMaxWidth().padding(start=16.dp,top=12.dp,end=12.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            Label("跳过统计",17,tg.ink,FontWeight.SemiBold,Modifier.weight(1f))
+            Row(Modifier.clip(SmallShape).background(tg.soft).padding(3.dp)) {
+                for (n in listOf(7,30)) {
+                    val active = n==range
+                    Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if(active) tg.card else Color.Transparent)
+                        .selectable(active,role=Role.Tab) { vm.range=n }.padding(horizontal=11.dp,vertical=6.dp)) {
+                        Label("$n 天",12,if(active) tg.link else tg.sub,FontWeight.SemiBold)
+                    }
                 }
             }
+        }
+        Row(Modifier.fillMaxWidth().clickable { vm.go(Page.LOGS) }.padding(horizontal=16.dp,vertical=14.dp)) {
+            @Composable fun RowScope.metric(name:String,count:Int,highlight:Boolean=false) {
+                Column(Modifier.weight(1f)) {
+                    Label(name,13,tg.sub)
+                    Label(count.toString(),if(count>99999) 19 else 26,if(highlight) tg.link else tg.ink,
+                        FontWeight.Bold,Modifier.padding(top=2.dp),lines=1)
+                }
+            }
+            metric("今日跳过",today,true)
+            metric("近 $range 天",counts.sum())
+            metric("累计跳过",total)
+        }
+        Trend(dates,counts)
     }
 }
 
-@Composable fun Home(host: MainActivity, vm: AppModel, o: Options, wide: Boolean) {
-    val connected by vm.repo.connected.collectAsStateWithLifecycle()
-    val sources by vm.repo.sources.collectAsStateWithLifecycle()
-    val on = connected && o.active
-    val state = if (on) "自动跳过已开启" else if (connected) "自动跳过已暂停" else "开启自动跳过"
-    val theme = tg
-    fun change() { if (connected) vm.flag("active",!on) else vm.popup=Popup.HELP }
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=88.dp)) {
-        item {
-            Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tg.bar,
-                if (tg.night) Color(0xFF2A4C69) else Color(0xFF5899C4)))).clickable { change() }) {
-                Canvas(Modifier.matchParentSize()) {
-                    val center = androidx.compose.ui.geometry.Offset(size.width*.5f,size.height*.32f)
-                    for (i in 1..3) drawCircle(Color.White.copy(.075f),(32+i*8).dp.toPx(),center)
-                    for (i in 0..13) {
-                        val angle = i*Math.PI/7
-                        val r = (83 + i%3*13).dp.toPx()
-                        drawCircle(Color.White.copy(.3f), (if (i%3==0) 2.4f else 1.4f).dp.toPx(),
-                            center + androidx.compose.ui.geometry.Offset(kotlin.math.cos(angle).toFloat()*r,
-                                kotlin.math.sin(angle).toFloat()*r*.46f))
-                    }
+@Composable private fun Trend(dates: List<LocalDate>,counts: List<Int>) {
+    val peak=counts.maxOrNull() ?: 0
+    val theme=tg
+    val labels=remember(dates) { dates.map { it.monthValue.toString()+"/"+it.dayOfMonth } }
+    val indices=if (dates.size==7) listOf(0,1,2,3,4,5,6) else listOf(0,5,10,15,20,25,29)
+    var selected by remember(dates) { mutableIntStateOf(-1) }
+    val current=selected.takeIf { it in counts.indices }
+    val info=remember(labels,counts) { labels.zip(counts).joinToString { it.first+" "+it.second+" 次" } }
+    Column(Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp)) {
+        Box(Modifier.fillMaxWidth().height(82.dp).semantics { contentDescription=info }
+            .pointerInput(counts) {
+                detectTapGestures { pos ->
+                    val i=(pos.x/size.width*counts.size).toInt().coerceIn(counts.indices)
+                    selected=if (i==selected) -1 else i
                 }
-                Column(Modifier.fillMaxWidth().padding(top=19.dp,bottom=20.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally) {
-                    Box {
-                        Image(painterResource(R.drawable.ic_skipgram),null,Modifier.size(76.dp).shadow(4.dp,CircleShape))
-                        Box(Modifier.size(23.dp).align(Alignment.BottomEnd)
-                            .background(if(on) Green else Gold,CircleShape).border(2.dp,theme.bar,CircleShape),Alignment.Center) {
-                            Icon(if (on) icons.Check else icons.Pause,null,Modifier.size(15.dp),Color.White)
-                        }
+            }) {
+            Canvas(Modifier.matchParentSize()) {
+                val gap=size.width/counts.size
+                val w=gap*.52f
+                for (j in 0..3) {
+                    val y=(size.height-3.dp.toPx())*j/3
+                    drawLine(theme.line,Offset(0f,y),Offset(size.width,y),.8.dp.toPx())
+                }
+                counts.forEachIndexed { i,n ->
+                    val h=if (n==0) 3.dp.toPx() else ((size.height-8.dp.toPx())*n/peak).coerceAtLeast(6.dp.toPx())
+                    val c=when {
+                        i==current -> theme.link
+                        n==0 -> if (i==counts.lastIndex) theme.accent else theme.muted.copy(.3f)
+                        i==counts.lastIndex -> theme.accent
+                        else -> theme.accent.copy(.5f)
                     }
-                    Spacer(Modifier.height(14.dp))
-                    Label(state,20,Color.White,FontWeight.SemiBold)
-                    Label(if (!connected) "点击前往无障碍设置" else if(on) "正在本机匹配广告按钮" else "点击恢复规则匹配",
-                        13,Color.White.copy(.83f))
+                    drawRoundRect(c,Offset((i+.5f)*gap-w*.5f,size.height-h-1.dp.toPx()),
+                        Size(w,h),CornerRadius(5.dp.toPx()))
                 }
             }
-            Metrics(vm)
-        }
-        item {
-            Spacer(Modifier.height(10.dp))
-            Group("服务") {
-                Cell(icons.FlashOn,Green,"自动跳过",checked=on,onToggle={ change() })
-                Line()
-                Cell(icons.Notifications,Sky,"常驻通知",checked=o.notice,onToggle=host::notice)
-            }
-            Foot("仅在本机识别和点击。可在记录中停用误触的规则。")
-        }
-        item {
-            Group("快速访问") {
-                Cell(icons.Layers,Purple,"规则与订阅",value=sources.sumOf { it.count }.toString()+" 条") { vm.go(Page.RULES) }
-                Line()
-                Cell(icons.History,Gold,"跳过记录") { vm.go(Page.LOGS) }
-                Line()
-                Cell(icons.Shield,Green,"后台运行指南") { vm.go(Page.SETTINGS,"guide") }
+            if (current!=null || peak==0) {
+                Box(Modifier.align(Alignment.Center).clip(SmallShape)
+                    .background(if(current!=null) tg.ink else tg.card)
+                    .padding(horizontal=10.dp,vertical=5.dp)) {
+                    Label(if (current==null) "暂无跳过记录" else labels[current]+" · "+counts[current]+" 次",
+                        12,if (current==null) tg.sub else tg.card)
+                }
             }
         }
-        if (!wide) item { Spacer(Modifier.height(10.dp)); Chart(vm) }
-    }
-}
-
-@Composable fun Chart(vm: AppModel) {
-    val data by vm.week.collectAsStateWithLifecycle()
-    val day by vm.repo.day.collectAsStateWithLifecycle()
-    val dates = (6 downTo 0).map { day.minusDays(it.toLong()) }
-    val max = (data.maxOfOrNull { it.total } ?: 1).coerceAtLeast(1)
-    Group("最近 7 天") {
-        Row(Modifier.fillMaxWidth().padding(16.dp,14.dp), verticalAlignment=Alignment.Bottom) {
-            dates.forEach { date ->
-                val n = data.find { it.day == date.toString() }?.total ?: 0
-                val h by animateDpAsState((4f+90f*n/max).dp,spring(.76f),label="次数")
-                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Label(n.toString(),12,tg.sub)
-                    Box(Modifier.padding(vertical=6.dp).width(19.dp).height(h)
-                        .background(tg.accent.copy(if (date == day) 1f else .34f),CircleShape))
-                    Label(if (date == day) "今天" else date.format(DateTimeFormatter.ofPattern("MM/dd")),
-                        11,if (date==day) tg.link else tg.sub)
+        Row(Modifier.fillMaxWidth().padding(top=5.dp)) {
+            indices.forEach { i ->
+                Box(Modifier.weight(1f),Alignment.Center) {
+                    Label(if(i==counts.lastIndex) "今天" else labels[i],11,
+                        if(i==counts.lastIndex) tg.link else tg.sub,lines=1)
                 }
             }
         }
@@ -146,19 +246,18 @@ import com.hurleywong.skipgram.R
 
 @Composable fun Statistics(vm: AppModel) {
     val apps by vm.apps.collectAsStateWithLifecycle()
-    LazyColumn(Modifier.fillMaxSize()) {
-        item { Chart(vm); Spacer(Modifier.height(12.dp)) }
-        item { Group("按应用统计") {} }
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(16.dp,4.dp,16.dp,24.dp)) {
+        item { Summary(vm); Heading("按应用统计") }
         if (apps.isEmpty()) item {
-            Empty(icons.Insights,"还没有跳过记录","首次成功点击后，这里会显示各应用的跳过次数。")
+            Panel { Empty(icons.Insights,"还没有跳过记录","首次跳过后，可在此按应用查看统计。") }
         }
         items(apps,key={it.pkg}) { app ->
-            Cell(icons.Apps,Sky,app.app,value=app.total.toString()+" 次") { vm.go(Page.LOGS); vm.filter=app.pkg }
-            Line()
+            Panel(Modifier.padding(bottom=7.dp)) {
+                Cell(icons.Apps,Sky,app.app,value=app.total.toString()+" 次") { vm.go(Page.LOGS); vm.filter=app.pkg }
+            }
         }
     }
 }
-
 @Composable fun SettingsList(host: MainActivity, vm: AppModel, o: Options) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=24.dp)) {
         item {
@@ -218,12 +317,31 @@ import com.hurleywong.skipgram.R
 @Composable fun Whitelist(vm: AppModel, o: Options) {
     val apps by vm.apps.collectAsStateWithLifecycle()
     val sources by vm.repo.sources.collectAsStateWithLifecycle()
-    val packages = remember(apps,sources,o.off) {
-        val known = sources.flatMap { it.groups }.filter { it.pkg!=ALL }.associate { it.pkg to it.appName }
-        (o.off.filter { it.startsWith("app/") }.associate { it.removePrefix("app/") to it.removePrefix("app/") }
-            + known + apps.associate { it.pkg to it.app }).toList().sortedByDescending { !o.enabled("app/"+it.first) }
+    val off = o.off
+    val packages by produceState<List<Pair<String,String>>>(emptyList(),apps,sources,off) {
+        value = withContext(Dispatchers.Default) {
+            val names = linkedMapOf<String,String>()
+            for (id in off) if (id.startsWith("app/")) {
+                val pkg = id.removePrefix("app/")
+                names[pkg] = pkg
+            }
+            for (source in sources) for ((pkg,groups) in source.appEntries) {
+                if (pkg != ALL) names[pkg] = groups.first().appName
+            }
+            for (app in apps) names[app.pkg] = app.app
+            names.toList()
+        }
     }
     var q by rememberSaveable { mutableStateOf("") }
+    val visible by produceState(packages,packages,q) {
+        val query=q.trim()
+        value = if (query.isEmpty()) packages else {
+            delay(150)
+            withContext(Dispatchers.Default) {
+                packages.filter { it.first.contains(query,true) || it.second.contains(query,true) }
+            }
+        }
+    }
     LazyColumn {
         item {
             Group {
@@ -232,7 +350,7 @@ import com.hurleywong.skipgram.R
             }
             Foot("开启开关后，跳过引擎将忽略该应用。")
         }
-        items(packages.filter { it.first.contains(q,true) || it.second.contains(q,true) },key={it.first}) { (pkg,name) ->
+        items(visible,key={it.first}) { (pkg,name) ->
             Cell(icons.Shield,Green,name,pkg,checked=!o.enabled("app/$pkg"),onToggle={ vm.toggle("app/$pkg",!it) })
             Line()
         }

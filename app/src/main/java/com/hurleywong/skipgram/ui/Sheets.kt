@@ -8,16 +8,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -31,19 +27,22 @@ import java.time.format.DateTimeFormatter
 
 
 @Composable fun Sheets(host: MainActivity,vm: AppModel,s: Source?,o: Options,wide: Boolean) {
-    val update by vm.updater.state.collectAsStateWithLifecycle()
     val popup = vm.popup
     val open = popup != Popup.NONE
+    val scrim = remember { MutableTransitionState(false) }.apply { targetState=open }
+    val panel = remember { MutableTransitionState(false) }.apply { targetState=open }
+    if (!open && panel.isIdle && scrim.isIdle) return
+    val update by vm.updater.state.collectAsStateWithLifecycle()
     var last by remember { mutableStateOf(popup) }
     SideEffect { if (open) last=popup }
-    AnimatedVisibility(open,enter=fadeIn(),exit=fadeOut()) {
+    AnimatedVisibility(scrim,enter=fadeIn(),exit=fadeOut()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(.42f)).clickable(
             indication=null,interactionSource=remember { MutableInteractionSource() }) { vm.dismiss() })
     }
     Box(Modifier.fillMaxSize().imePadding().systemBarsPadding(),
         contentAlignment=if(wide) Alignment.Center else Alignment.BottomCenter) {
         val enter = if (wide) scaleIn(spring(.78f),initialScale=.93f) else slideInVertically(spring(.87f,420f)) { it }
-        AnimatedVisibility(open,enter=enter+fadeIn(),exit=fadeOut()) {
+        AnimatedVisibility(panel,enter=enter+fadeIn(),exit=fadeOut()) {
             val kind = if (open) popup else last
             val corners = if (wide) RoundedCornerShape(22.dp) else RoundedCornerShape(topStart=22.dp,topEnd=22.dp)
             Column(Modifier.padding(horizontal=if(wide) 16.dp else 0.dp,vertical=if(wide) 12.dp else 0.dp)
@@ -66,7 +65,16 @@ import java.time.format.DateTimeFormatter
                 }
                 Label(title,20,tg.ink,FontWeight.SemiBold,Modifier.padding(18.dp,15.dp,18.dp,9.dp))
                 var pkg by rememberSaveable { mutableStateOf("") }
-                Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState())) {
+                val scroll = rememberScrollState()
+                if (kind==Popup.FILTER) {
+                    val apps by vm.apps.collectAsStateWithLifecycle()
+                    LazyColumn(Modifier.weight(1f,fill=false)) {
+                        item { Cell(icons.Apps,Sky,"全部应用") { vm.filter=""; vm.dismiss() } }
+                        items(apps,key={ it.pkg }) { app ->
+                            Cell(icons.History,Green,app.app,app.pkg,app.total.toString()) { vm.filter=app.pkg; vm.dismiss() }
+                        }
+                    }
+                } else Column(Modifier.weight(1f,fill=false).verticalScroll(scroll)) {
                     when (kind) {
                         Popup.ADD -> {
                             Cell(icons.Edit,Purple,"新建自定义规则","表单或 JSON5 代码") { vm.edit() }
@@ -91,13 +99,6 @@ import java.time.format.DateTimeFormatter
                             Cell(listOf(icons.BrightnessAuto,icons.LightMode,icons.DarkMode)[i],listOf(Sky,Gold,Purple)[i],
                                 t,value=if (t==o.theme) "已选择" else "") { vm.task { vm.repo.theme(t) }; vm.dismiss() }
                         }
-                        Popup.FILTER -> {
-                            val apps by vm.apps.collectAsStateWithLifecycle()
-                            Cell(icons.Apps,Sky,"全部应用") { vm.filter=""; vm.dismiss() }
-                            apps.forEach { app ->
-                                Cell(icons.History,Green,app.app,app.pkg,app.total.toString()) { vm.filter=app.pkg; vm.dismiss() }
-                            }
-                        }
                         Popup.UPDATE -> update.release?.let { r ->
                             Label("APK  ·  %.2f MiB".format(r.size/1048576.0),14,tg.link,FontWeight.Medium,
                                 Modifier.padding(horizontal=18.dp))
@@ -118,22 +119,22 @@ import java.time.format.DateTimeFormatter
                         else -> Unit
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(8.dp,4.dp),horizontalArrangement=Arrangement.End) {
+                Row(Modifier.fillMaxWidth().padding(16.dp,12.dp),horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically) {
                     if (!vm.saving) TextAction("取消") { vm.dismiss() }
                     when (kind) {
                         Popup.UPDATE -> if (update.progress==null) {
-                            TextAction(if (update.verified!=null) "安装" else if (update.error!=null) "重试" else "下载并安装") {
+                            Primary(if (update.verified!=null) "安装" else if (update.error!=null) "重试" else "下载并安装") {
                                 vm.updater.download()
                             }
                         }
-                        Popup.EDIT -> TextAction(if (vm.saving) "正在保存…" else "保存") { vm.save() }
-                        Popup.SUBSCRIBE -> TextAction(if (vm.saving) "获取中…" else "添加") { vm.subscribe() }
-                        Popup.DELETE -> TextAction("删除",Coral) {
+                        Popup.EDIT -> Primary(if (vm.saving) "正在保存…" else "保存") { vm.save() }
+                        Popup.SUBSCRIBE -> Primary(if (vm.saving) "获取中…" else "添加") { vm.subscribe() }
+                        Popup.DELETE -> Primary("删除",Coral) {
                             if (s!=null) vm.task { vm.repo.remove(s.id); vm.go(Page.RULES) }
                         }
-                        Popup.CLEAR -> TextAction("清空",Coral) { vm.task { vm.repo.events.clear(); vm.go(Page.SETTINGS) } }
-                        Popup.HELP -> TextAction("前往设置") { vm.dismiss(); host.access() }
-                        Popup.EXCLUDE -> TextAction("添加") {
+                        Popup.CLEAR -> Primary("清空",Coral) { vm.task { vm.repo.events.clear(); vm.go(Page.SETTINGS) } }
+                        Popup.HELP -> Primary("前往设置") { vm.dismiss(); host.access() }
+                        Popup.EXCLUDE -> Primary("添加") {
                             if (pkg.trim().matches(Regex("[a-zA-Z][a-zA-Z0-9_.]+"))) {
                                 vm.toggle("app/"+pkg.trim(),false)
                                 vm.dismiss()
@@ -150,9 +151,15 @@ import java.time.format.DateTimeFormatter
 @Composable private fun Editor(vm: AppModel) {
     val d = vm.draft
     Row(Modifier.fillMaxWidth().padding(horizontal=6.dp)) {
-        TextAction("可视化表单",if (d.code==null) tg.link else tg.sub) { if (d.code!=null) vm.asForm() }
-        TextAction("JSON5", if (d.code!=null) tg.link else tg.sub) {
-            if (d.code==null) vm.draft=d.copy(code=d.raw())
+        Row(Modifier.padding(horizontal=10.dp,vertical=6.dp).clip(SmallShape).background(tg.soft).padding(4.dp)) {
+            listOf("可视化表单","JSON5").forEachIndexed { i,name ->
+                val active = (i==0)==(d.code==null)
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if(active) tg.card else Color.Transparent)
+                    .clickable { if(!active) { if(i==0) vm.asForm() else vm.draft=d.copy(code=d.raw()) } }
+                    .padding(vertical=10.dp),Alignment.Center) {
+                    Label(name,14,if(active) tg.link else tg.sub,FontWeight.SemiBold)
+                }
+            }
         }
     }
     if (d.code==null) {

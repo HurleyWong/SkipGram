@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import com.google.gson.JsonParser
+import org.json.JSONObject
 import com.hurleywong.skipgram.BuildConfig
 import com.hurleywong.skipgram.data.Remote
 import com.hurleywong.skipgram.data.readRuleFile
@@ -30,25 +30,27 @@ fun versionCode(tag: String): Int {
 }
 
 fun parseRelease(json: String, localName: String, localCode: Int): Release? {
-    val root = JsonParser.parseString(json).asJsonObject
-    val tag = root.getValueOrNull("tag_name") ?: error("缺少版本标签")
+    val root = JSONObject(json)
+    val tag = root.getString("tag_name")
     val code = versionCode(tag)
     if (code <= localCode || code <= versionCode(localName)) return null
-    val asset = root.getAsJsonArray("assets").map { it.asJsonObject }
-        .firstOrNull { it["name"].asString.endsWith(".apk",ignoreCase=true) &&
-            !it["name"].asString.contains("debug",true) } ?: error("该版本未提供 APK")
-    val url = asset["browser_download_url"].asString.toHttpUrl()
+    val assets = root.getJSONArray("assets")
+    val asset = (0 until assets.length()).firstNotNullOfOrNull { index ->
+        val candidate = assets.getJSONObject(index)
+        val name = candidate.getString("name")
+        candidate.takeIf { name.endsWith(".apk",true) && !name.contains("debug",true) }
+    } ?: error("该版本未提供 APK")
+    val url = asset.getString("browser_download_url").toHttpUrl()
     require(url.isHttps && url.host=="github.com" && url.encodedPath.startsWith("/HurleyWong/SkipGram/releases/download/$tag/")) {
         "安装包来源不匹配"
     }
-    val size = asset["size"].asLong
+    val size = asset.getLong("size")
     require(size in 1..256L*1024*1024) { "安装包大小异常" }
-    val digest = asset.getValueOrNull("digest").orEmpty()
+    val digest = asset.optString("digest")
     require(digest.matches(Regex("sha256:[a-fA-F0-9]{64}"))) { "此版本缺少 GitHub SHA-256 校验值" }
-    return Release(tag,code,root.getValueOrNull("body").orEmpty(),size,url.toString(),digest.substringAfter(':'))
+    return Release(tag,code,if (root.isNull("body")) "" else root.getString("body"),size,url.toString(),digest.substringAfter(':'))
 }
 
-private fun com.google.gson.JsonObject.getValueOrNull(key: String) = get(key)?.takeUnless { it.isJsonNull }?.asString
 
 fun copyVerified(input: InputStream, target: File, release: Release, report: (Int)->Unit) {
     val sha = MessageDigest.getInstance("SHA-256")
