@@ -134,7 +134,7 @@ import kotlinx.coroutines.withContext
         ServicePanel(vm,o)
         if (!wide) Summary(vm)
         Panel {
-            Cell(icons.Layers,Sky,"规则与订阅",value="$count 条规则") { vm.go(Page.RULES) }
+            Cell(icons.Layers,Sky,"规则与订阅",value=if (sources.isEmpty()) "…" else "$count 条规则") { vm.go(Page.RULES) }
             Line()
             Cell(icons.History,Purple,"跳过记录") { vm.go(Page.LOGS) }
             Line()
@@ -149,16 +149,10 @@ import kotlinx.coroutines.withContext
 }
 
 @Composable private fun Summary(vm: AppModel) {
-    val today by vm.today.collectAsStateWithLifecycle()
     val total by vm.total.collectAsStateWithLifecycle()
     val data by vm.trend.collectAsStateWithLifecycle()
-    val date by vm.repo.day.collectAsStateWithLifecycle()
     val range = vm.range
-    val (dates,counts) = remember(data,date,range) {
-        val labels=(range-1 downTo 0).map { date.minusDays(it.toLong()) }
-        val entries=data.associate { it.day to it.total }
-        labels to labels.map { entries[it.toString()] ?: 0 }
-    }
+    val series = data?.takeIf { it.counts.size == range }
     Panel {
         Row(Modifier.fillMaxWidth().padding(start=16.dp,top=12.dp,end=12.dp),
             verticalAlignment=Alignment.CenterVertically) {
@@ -174,27 +168,33 @@ import kotlinx.coroutines.withContext
             }
         }
         Row(Modifier.fillMaxWidth().clickable { vm.go(Page.LOGS) }.padding(horizontal=16.dp,vertical=14.dp)) {
-            @Composable fun RowScope.metric(name:String,count:Int,highlight:Boolean=false) {
+            @Composable fun RowScope.metric(name:String,count:Int?,highlight:Boolean=false) {
                 Column(Modifier.weight(1f)) {
                     Label(name,13,tg.sub)
-                    Label(count.toString(),if(count>99999) 19 else 26,if(highlight) tg.link else tg.ink,
+                    Label(count?.toString() ?: "–",if((count ?: 0)>99999) 19 else 26,if(highlight) tg.link else tg.ink,
                         FontWeight.Bold,Modifier.padding(top=2.dp),lines=1)
                 }
             }
-            metric("今日跳过",today,true)
-            metric("近 $range 天",counts.sum())
+            metric("今日跳过",data?.counts?.lastOrNull(),true)
+            metric("近 $range 天",series?.counts?.sum())
             metric("累计跳过",total)
         }
-        Trend(dates,counts)
+        if (series != null) Trend(series.labels,series.counts)
+        else {
+            // Reserve the exact graph height, without briefly showing a false zero.
+            val axis = with(LocalDensity.current) { 15.4.sp.toDp() }
+            Box(Modifier.padding(horizontal=16.dp).height(103.dp + axis).fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth().height(82.dp).background(tg.soft,SmallShape))
+            }
+        }
     }
 }
 
-@Composable private fun Trend(dates: List<LocalDate>,counts: List<Int>) {
+@Composable private fun Trend(labels: List<String>,counts: List<Int>) {
     val peak=counts.maxOrNull() ?: 0
     val theme=tg
-    val labels=remember(dates) { dates.map { it.monthValue.toString()+"/"+it.dayOfMonth } }
-    val indices=if (dates.size==7) listOf(0,1,2,3,4,5,6) else listOf(0,5,10,15,20,25,29)
-    var selected by remember(dates) { mutableIntStateOf(-1) }
+    val indices=if (labels.size==7) listOf(0,1,2,3,4,5,6) else listOf(0,5,10,15,20,25,29)
+    var selected by remember(labels) { mutableIntStateOf(-1) }
     val current=selected.takeIf { it in counts.indices }
     val info=remember(labels,counts) { labels.zip(counts).joinToString { it.first+" "+it.second+" 次" } }
     Column(Modifier.padding(start=16.dp,end=16.dp,bottom=16.dp)) {

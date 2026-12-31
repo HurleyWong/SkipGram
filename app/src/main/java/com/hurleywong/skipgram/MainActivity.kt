@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.*
 import androidx.core.content.FileProvider
+import androidx.core.view.doOnPreDraw
 import kotlinx.coroutines.launch
 import java.io.File
 import com.hurleywong.skipgram.ui.*
@@ -76,6 +77,10 @@ class MainActivity : ComponentActivity() {
                 model.updater.installs.collect { launchInstaller(it) }
             }
         }
+        // Defer subscription parsing until the interactive shell has drawn. If the
+        // accessibility service is already active, the store has started independently.
+        val repo = model.repo
+        window.decorView.doOnPreDraw { view -> view.post { repo.start() } }
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             val options by model.repo.options.collectAsStateWithLifecycle()

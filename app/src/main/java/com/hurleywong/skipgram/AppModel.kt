@@ -62,22 +62,29 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var limit by mutableIntStateOf(100)
     var range by mutableIntStateOf(7)
     private val visible = SharingStarted.WhileSubscribed(3500)
-    val logs = snapshotFlow { Triple(filter,query.trim(),limit) }
-        .debounce { if (it.second.isEmpty()) 0L else 175L }
-        .flatMapLatest { (pkg,q,n) ->
-            when {
-                q.isNotEmpty() -> repo.events.recent(pkg,q,n)
-                pkg.isNotEmpty() -> repo.events.inApp(pkg,n)
-                else -> repo.events.latest(n)
-            }
-        }.flowOn(Dispatchers.IO).stateIn(viewModelScope,visible,emptyList())
-    val apps = flow { emitAll(repo.events.apps()) }.flowOn(Dispatchers.IO)
-        .stateIn(viewModelScope,visible,emptyList())
-    val today = repo.today
-    val total = flow { emitAll(repo.events.count(0)) }.flowOn(Dispatchers.IO)
-        .stateIn(viewModelScope,visible,0)
-    val trend = snapshotFlow { range }.flatMapLatest { repo.trend(it) }
-        .stateIn(viewModelScope,visible,emptyList())
+    val logs by lazy {
+        snapshotFlow { Triple(filter,query.trim(),limit) }
+            .debounce { if (it.second.isEmpty()) 0L else 175L }
+            .flatMapLatest { (pkg,q,n) ->
+                when {
+                    q.isNotEmpty() -> repo.events.recent(pkg,q,n)
+                    pkg.isNotEmpty() -> repo.events.inApp(pkg,n)
+                    else -> repo.events.latest(n)
+                }
+            }.flowOn(Dispatchers.IO).stateIn(viewModelScope,visible,emptyList())
+    }
+    val apps by lazy {
+        flow { emitAll(repo.events.apps()) }.flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope,visible,emptyList())
+    }
+    val total by lazy {
+        flow { emitAll(repo.events.count(0)) }.flowOn(Dispatchers.IO)
+            .stateIn(viewModelScope,visible,null)
+    }
+    val trend by lazy {
+        snapshotFlow { range }.flatMapLatest { repo.trend(it) }
+            .stateIn(viewModelScope,visible,null)
+    }
 
     fun go(target: Page, id: String = "") {
         page = target

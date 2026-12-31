@@ -39,6 +39,7 @@ class SkipService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        store.start()
         store.connected.value = true
         notices.createNotificationChannel(NotificationChannel("service","跳过状态",NotificationManager.IMPORTANCE_LOW))
         scope.launch {

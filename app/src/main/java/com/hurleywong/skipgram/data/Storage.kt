@@ -30,6 +30,7 @@ data class Event(
 )
 data class AppCount(val pkg: String, val app: String, val total: Int)
 data class DayCount(val day: String, val total: Int)
+data class TrendData(val labels: List<String>, val counts: List<Int>)
 @Dao interface Events {
     @Insert suspend fun add(row: Event)
     @Query("SELECT * FROM events ORDER BY time DESC LIMIT :limit")
@@ -51,10 +52,6 @@ abstract class History : RoomDatabase() { abstract fun events(): Events }
 
 class SkipApp : Application() {
     val store by lazy { Store(this) }
-    override fun onCreate() {
-        super.onCreate()
-        store.start()
-    }
 }
 val Context.store: Store get() = (applicationContext as SkipApp).store
 
@@ -81,7 +78,7 @@ class Store(val context: Context) {
             it[stringSetPreferencesKey("on")].orEmpty())
     }.stateIn(scope, SharingStarted.Eagerly, Options(active = false))
     val events by lazy { Room.databaseBuilder(context, History::class.java, "history.db").build().events() }
-    val day = callbackFlow {
+    private val day by lazy { callbackFlow {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) { trySend(LocalDate.now()) }
         }
@@ -93,10 +90,24 @@ class Store(val context: Context) {
         ContextCompat.registerReceiver(context, receiver, actions, ContextCompat.RECEIVER_NOT_EXPORTED)
         trySend(LocalDate.now())
         awaitClose { context.unregisterReceiver(receiver) }
-    }.stateIn(scope, SharingStarted.WhileSubscribed(5000), LocalDate.now())
-    val today = day.flatMapLatest { events.count(it.millis()) }.flowOn(Dispatchers.IO)
-        .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0)
-    fun trend(days: Int) = day.flatMapLatest { events.days(it.minusDays(days - 1L).millis()) }.flowOn(Dispatchers.IO)
+    }.shareIn(scope, SharingStarted.WhileSubscribed(5000,0), replay=1) }
+
+    val today by lazy {
+        day.flatMapLatest { events.count(it.millis()) }.flowOn(Dispatchers.IO)
+            .stateIn(scope, SharingStarted.WhileSubscribed(5000), 0)
+    }
+
+    // The graph already includes today. Build all labels, totals and values on the IO
+    // dispatcher so the first frame never waits for the time zone or a database query.
+    fun trend(days: Int) = day.flatMapLatest { date ->
+        val dates = (days-1 downTo 0).map { date.minusDays(it.toLong()) }
+        val keys = dates.map { it.toString() }
+        val labels = dates.map { "${it.monthValue}/${it.dayOfMonth}" }
+        events.days(dates.first().millis()).map { rows ->
+            val entries = rows.associate { it.day to it.total }
+            TrendData(labels, keys.map { entries[it] ?: 0 })
+        }
+    }.flowOn(Dispatchers.IO)
     private val dir = File(context.filesDir, "rules")
     private val guard = Mutex()
     private val data = MutableStateFlow<List<Source>>(emptyList())
@@ -105,7 +116,11 @@ class Store(val context: Context) {
     val connected = MutableStateFlow(false)
     val busy = MutableStateFlow(false)
 
+    private val started = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The service and refresh jobs start immediately, even without a visible Activity. */
     fun start() {
+        if (!started.compareAndSet(false,true)) return
         scope.launch {
             ready()
             val migrated = booleanPreferencesKey("scheduleMigrated")
@@ -135,7 +150,10 @@ class Store(val context: Context) {
         }
     }
 
-    suspend fun ready() = loaded.await()
+    suspend fun ready() {
+        start()
+        loaded.await()
+    }
     suspend fun flag(name: String, value: Boolean) { pref.edit { it[booleanPreferencesKey(name)] = value } }
     suspend fun theme(name: String) { pref.edit { it[stringPreferencesKey("theme")] = name } }
     suspend fun toggle(id: String, value: Boolean) {

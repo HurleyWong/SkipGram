@@ -34,8 +34,8 @@ import androidx.compose.ui.window.Popup as ComposePopup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
-private val dateTime = DateTimeFormatter.ofPattern("MM月dd日 HH:mm")
-private val logTime = DateTimeFormatter.ofPattern("MM/dd HH:mm")
+private val dateTime by lazy { DateTimeFormatter.ofPattern("MM月dd日 HH:mm") }
+private val logTime by lazy { DateTimeFormatter.ofPattern("MM/dd HH:mm") }
 fun stamp(time: Long, pattern: String = "") = Instant.ofEpochMilli(time)
     .atZone(ZoneId.systemDefault()).format(when(pattern) {
         "" -> dateTime
@@ -149,7 +149,7 @@ fun stamp(time: Long, pattern: String = "") = Instant.ofEpochMilli(time)
 
 @Composable fun Shell(host: MainActivity, vm: AppModel, o: Options) {
     val sources by vm.repo.sources.collectAsStateWithLifecycle()
-    val source = sources.find { it.id == vm.selected }
+    val source = if (vm.selected.isEmpty()) null else sources.find { it.id == vm.selected }
     val holder = rememberSaveableStateHolder()
     val inDetail = vm.selected.isNotEmpty() || vm.log != null
     BackHandler(vm.page != Page.HOME || inDetail || vm.popup != Popup.NONE || vm.searching) { vm.back() }
