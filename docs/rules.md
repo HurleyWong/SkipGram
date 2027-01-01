@@ -1,0 +1,135 @@
+# SkipGram 跳过规则开发指南
+
+先用本地规则验证一个真实按钮，再考虑把它加入内置文件。一般只需在手机上编辑和保存，无需重新打包 APK。下面用一个专门的演示页面说明，包名、页面和控件 ID 都要换成你设备上看到的值。
+
+## 1. 在手机上做第一次试匹配
+
+1. 打开「规则 → 新建规则」，或点底栏中央的加号，选择「新建自定义规则」。
+2. 在「可视化表单」中填写名称，例如「示例应用 · 开屏广告」。包名填 `org.demo.fixture`，Activity 填 `.Splash`。包名留空会匹配全部应用，正式使用时务必限定范围。
+3. 横向滑动选择器类型，选「选择器」，把输入框内容完整替换成 `[vid="skip"][text="跳过广告"][clickable=true]`。如果只选择「完整文字」，输入框内只填「跳过广告」，无需括号或引号。
+4. 打开下方「单节点试匹配」，模拟包名、Activity 与上面保持一致，文字填「跳过广告」，控件 ID 填 `skip`，开启「节点可点击」，点「开始试匹配」。应该显示「命中」。把文字改成「跳过此步」，再试应显示「未命中」。
+5. 演示完成后可以直接取消。如果是给自己的应用写规则，下一步先取得真实节点。模拟字段不会改变草稿里的目标包名。
+
+试匹配只把草稿交给本地解析器，不保存、不读取其他应用窗口、不发出点击。它模拟进入应用后 1 秒时的单个可见 TextView，不考虑真实设备的白名单、遮挡、同屏其他节点、历史点击次数或手势结果。父子关系、兄弟关系和多节点广告需要单元测试或真实页面验证。
+
+## 2. 找到包名和按钮属性
+
+### 已有节点信息
+
+在本机的界面检查工具中选中目标按钮，记录 package、Activity、resource-id、text、content-desc、clickable。也可以用 [GKD 快照审查文档](https://gkd.li/guide/snapshot) 了解节点结构。不要把带有聊天、手机号、行程或订单的快照传给第三方。
+
+### 用电脑读取自己的 Android 设备
+
+安装 [Android SDK Platform Tools](https://developer.android.com/tools/adb)，在自己的测试设备上开启 USB 调试，连接电脑并确认授权。先在 SkipGram 暂停服务，避免按钮被提前点掉。下面的命令从项目根目录运行，适合 macOS、Linux 和 Git Bash。仅在无敏感信息的测试页面操作。
+
+~~~sh
+adb devices
+adb shell dumpsys window | grep -m 1 mCurrentFocus
+adb shell uiautomator dump /data/local/tmp/sg-window.xml
+adb pull /data/local/tmp/sg-window.xml ./sg-window.xml
+adb shell rm /data/local/tmp/sg-window.xml
+python3 tools/inspect_rule.py sg-window.xml
+~~~
+
+提前准备好命令，打开目标应用后立刻运行。广告持续时间短时，先单独取 XML，再次打开广告读取 Activity。部分 Android 版本无法在动画过程中导出稳定的节点树。可重试，遇到安全窗口、密码框或无可访问节点时请停止，不用固定屏幕坐标猜测按钮。使用后删除本机 XML 并按需关闭 USB 调试。
+
+如果当前窗口显示 `org.demo.fixture/org.demo.fixture.Splash`，斜杠前是包名，后面是完整 Activity。Activity 与包名同前缀时可简写为 `.Splash`。不同前缀的 Activity 要填完整类名。
+
+| 导出信息 | 规则中怎么用 |
+| --- | --- |
+| package | `appId`，限定应用 |
+| resource-id 为 org.demo.fixture:id/skip | `[vid="skip"]` 或 `[id="org.demo.fixture:id/skip"]` |
+| text 为跳过广告 | `[text="跳过广告"]` |
+| content-desc 为关闭广告 | `[desc="关闭广告"]` |
+| clickable 为 true | `[clickable=true]`，可尝试节点点击 |
+| class 为 android.widget.TextView | `TextView[text="跳过广告"]` |
+
+控件 ID 可能为空或随版本变化。脚本只显示符合广告文字或倒计时的候选项，不会打开网络或操作手机。输出为空时，可在本地查看 XML，检查文字是否在父节点或内容描述里。
+
+只有一个明确、可点击的候选按钮时，可用完整包名和 Activity 生成草稿。命令里的两个名字都要替换。请在空目录或使用新文件名保存输出，避免覆盖已有文件。
+
+~~~sh
+python3 tools/inspect_rule.py sg-window.xml --package org.demo.fixture --activity org.demo.fixture.Splash > candidate.json
+~~~
+
+脚本会把倒计时数字改成可变化的匹配条件。多个候选、不可点击、仅写着「关闭」或「跳过」时不自动生成。用文本编辑器核对文件，再复制到手机，打开「规则 → 导入文件」预览和试匹配。
+
+本次在 Android 15 演示页抓到的是「跳过 5S」，控件没有 ID。工具据此生成了限定包名、页面和倒计时的规则。导入后，记录显示由「自定义开屏广告」执行了节点点击。下一节另用一个带 ID 的示例展示如何进一步限制条件。
+
+<p>
+  <img src="import-rule.png" alt="预览脚本生成的规则" width="47%">
+  <img src="match-log.png" alt="演示应用的点击记录" width="47%">
+</p>
+
+## 3. 直接用 JSON5 写规则
+
+打开「新建规则 → JSON5」，替换全部代码。也可以导入 [example.json5](example.json5)。
+
+~~~json5
+{
+  name: '示例应用 · 开屏广告',
+  appId: 'org.demo.fixture',
+  activityIds: '.Splash',
+  matchTime: 10000,
+  actionMaximum: 1,
+  matches: '[vid="skip"][clickable=true][text~="跳过(广告| [0-9]{1,2}[sS])"]',
+  excludeMatches: '[text="绑定手机号" || text="确认订单"]',
+  action: 'clickNode',
+}
+~~~
+
+这条规则匹配「跳过广告」「跳过 5s」和「跳过 12S」。文字中的空格也参与匹配。试匹配时指定模拟包名、页面和控件 ID。试一次错误的包名、错误的 ID 和「跳过此步」，三种都应失败。使用时间、排除条件或多条规则时保留 JSON5 模式，简单表单不能无损保存这些信息。
+
+| 字段 | SkipGram 的行为 |
+| --- | --- |
+| activityIds / excludeActivityIds | 页面允许或排除列表，字符串或数组。活动名未知时有排除列表的规则会暂停匹配 |
+| matchTime / matchDelay | 从进入该应用开始计算的毫秒数。默认没有结束时间，开屏建议设置 8,000 至 10,000。时间条件在收到窗口事件时判断 |
+| actionMaximum / actionCd | 同一次进入应用后的最多点击次数和冷却毫秒数。开屏建议 1 次 |
+| matches | 字符串或数组。数组的每个选择器都必须命中，取最后一个选择器的目标 |
+| anyMatches | 按顺序尝试，取第一个命中目标。与 matches 同时使用时先检查 matches |
+| excludeMatches | 任一条件命中就取消本条规则。窗口扫描不完整时也不触发带排除条件的规则 |
+| clickNode | 只点击可点击节点，建议优先使用 |
+| click | 优先节点点击，失败时可回退到目标中心点手势 |
+| clickCenter | 重新读取当前节点边界，点击中心点。只在确认普通节点点击无效后使用 |
+
+### 如何写选择器
+
+- `[text^="跳过"]` 是前缀，范围比精确匹配广。不要单独拿它做全局规则。
+- `[text="跳过广告" || desc="关闭广告"]` 表示文字或内容描述满足其一。多个方括号连写则要求同一节点同时满足。
+- `[text~="跳过 [0-9]{1,2}[sS]"]` 使用 RE2/J 全文匹配。用字符类可以减少 JSON 和正则的多层转义。
+- `@FrameLayout[clickable=true] > TextView[text="跳过广告"]` 查找文字所在的直接父容器，点击带 @ 的父容器。去掉 @ 时目标默认为最右侧节点。
+- `[vid="splash"] >> [desc="关闭广告"]` 要求右侧按钮位于左侧容器内，中间允许隔多层。
+- 只有已确认的广告标志和关闭控件同时存在才处理弹窗，例如 `matches: ['[text="旅行红包"]', '[desc="关闭广告"][clickable=true]']`。两个选择器可以匹配不同区域，优先再用共同容器约束目标。
+
+语法参考 [GKD 选择器文档](https://gkd.li/guide/selector)。SkipGram 支持其中的常用子集。复杂方法、任意坐标、长按和返回动作不能直接照搬。检查保存后被忽略的条数，部分未知字段可能没有效果。
+
+## 4. 安全验证与排错
+
+1. 先在手机试匹配，通过后保存。只启用要测试的规则，临时停用可能命中同一广告的其他来源。检查「设置 → 应用白名单」。
+2. 恢复服务，从桌面重新进入目标应用。对照「记录」里的应用、规则名、时间和点击方式，检查广告是否实际消失。系统接受点击不等于广告一定关闭。
+3. 复测普通首页、搜索、设置和引导页。订单、支付、登录、授权页用模拟数据做反例，不在真实交易或敏感操作中测试。误触时立即在记录详情关闭规则，必要时把应用加入全局白名单。
+4. 如果没有命中，依次核对包名、Activity、时间、节点 ID、大小写、空格和可点击父节点。没有无障碍节点的画布广告不支持。
+5. 在折叠屏上分别测试外屏和内屏。布局可能改变，必要时为同一规则添加两个定位方式，避免保存绝对坐标。
+
+## 5. 把规则提交到项目
+
+- 修改 [default_rules.json](../app/src/main/assets/default_rules.json)。应用使用 `apps[].id` 和 `name`，每个应用内使用独立的 `groups[].key` 与 `rules[].key`。保留已发布的 key，避免旧用户的禁用设置失效。内置文件是严格 JSON，不可直接粘贴带注释的 JSON5。
+- 需要专用规则完全接替通用匹配时，将包名加入通用组的 `excludeAppIds`。它是 SkipGram 支持的组级字段。关闭内置应用不会关闭其他来源，若需全部停用请使用白名单。
+- 在 [BuiltinsTest.kt](../app/src/test/java/com/hurleywong/skipgram/BuiltinsTest.kt) 添加正例、误触反例和真实层级的最小匿名示例。增加规则时同步更新 EngineTest 中的数量断言，并检查内置解析跳过数为 0。
+- 运行 `./gradlew testDebugUnitTest lintDebug assembleRelease`。测试通过后再在设备上核对应用版本、广告样式、两个屏幕状态与实际点击效果。不要把真实用户的 XML、截图或账号数据提交到仓库。
+
+## 6. 本版适配范围
+
+| 应用 | 专用条件或保护 |
+| --- | --- |
+| 豆瓣 | 广告标记和倒计时，避开邮箱、密码设置 |
+| 知乎 | btn_skip、广告视频页 tv_ad_close，排除搜索及评论 |
+| 网易云音乐、QQ音乐 | 区分开屏与播放器。QQ音乐开屏采用实时中心点手势 |
+| 淘宝、京东 | 识别可点击父容器及首页促销，排除交易和搜索等页面 |
+| 拼多多、闲鱼 | 保护登录、提现及收货，促销按钮需额外页面线索 |
+| 携程旅行、飞猪旅行 | 保护乘客、订单及预订。携程另有首页促销组 |
+| 美团 | 保护通知和定位引导，区分首页促销 |
+| 小红书、高德地图、百度地图 | 排除兴趣引导和部分导航场景 |
+| 微信、哔哩哔哩、微博 | 保留原应用支持，收窄部分开屏条件 |
+
+编写时参考了 [AIsouler v406](https://github.com/AIsouler/GKD_subscription)、[Lin-arm 公开规则](https://github.com/Lin-arm/GKD_subscription/tree/16f01ea93191fd0b21dfe68a4b7c422033038751) 中的包名、控件线索与排除场景，并通过[小米应用商店](https://app.mi.com/details?id=com.taobao.trip)核对飞猪包名。规则按本项目引擎重新编写，未内置整份第三方订阅。飞猪等缺乏稳定控件证据的场景采用保守的文字和层级条件。测试覆盖模拟节点及演示应用，尚未逐一验证这些商业应用的当前版本。

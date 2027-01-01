@@ -1,28 +1,630 @@
 {
   "id": 1,
   "name": "内置跳过规则",
-  "version": 1,
-  "globalGroups": [{
-    "key": 1, "name": "通用开屏跳过", "matchTime": 12000,
-    "rules": [{
-      "key": 1, "maxLength": 12,
-      "keywordRegex": "(?i)^(?:[0-9]{1,2}\\s*(?:s|秒)?\\s*)?(?:跳\\s*过(?:广告)?|跳過|skip(?: ad)?|关闭广告)(?:\\s*[（(]?[0-9]{1,2}\\s*(?:s|秒)?[）)]?)?$"
-    }]
-  }],
+  "version": 2,
+  "globalGroups": [
+    {
+      "key": 1,
+      "name": "通用开屏跳过",
+      "matchTime": 12000,
+      "rules": [
+        {
+          "key": 1,
+          "maxLength": 12,
+          "keywordRegex": "(?i)^(?:[0-9]{1,2}\\s*(?:s|秒)?\\s*)?(?:跳\\s*过(?:广告)?|跳過|skip(?: ad)?|关闭广告)(?:\\s*[（(]?[0-9]{1,2}\\s*(?:s|秒)?[）)]?)?$"
+        }
+      ],
+      "excludeAppIds": [
+        "tv.danmaku.bili",
+        "com.sina.weibo",
+        "com.netease.cloudmusic",
+        "com.douban.frodo",
+        "com.zhihu.android",
+        "com.tencent.qqmusic",
+        "com.taobao.taobao",
+        "com.jingdong.app.mall",
+        "com.xunmeng.pinduoduo",
+        "com.taobao.idlefish",
+        "ctrip.android.view",
+        "com.taobao.trip",
+        "com.sankuai.meituan",
+        "com.xingin.xhs",
+        "com.autonavi.minimap",
+        "com.baidu.BaiduMap"
+      ]
+    }
+  ],
   "apps": [
-    {"id":"com.tencent.mm","name":"微信","groups":[
-      {"key":1,"name":"微信 · 广告关闭按钮","rules":[{"matches":"[desc=\"关闭广告\"][clickable=true]"}]}
-    ]},
-    {"id":"tv.danmaku.bili","name":"哔哩哔哩","groups":[
-      {"key":1,"name":"哔哩哔哩 · 启动页","matchTime":10000,"rules":[
-        {"anyMatches":["[vid=\"splash_skip\"][text^=\"跳过\"]","[vid=\"skip\"][text^=\"跳过\"]","[desc=\"跳过广告\"]"]}
-      ]}
-    ]},
-    {"id":"com.sina.weibo","name":"微博","groups":[
-      {"key":1,"name":"微博 · 开屏广告","matchTime":10000,"rules":[{"matches":"[vid=\"skip\"][text^=\"跳过\"]"}]}
-    ]},
-    {"id":"com.netease.cloudmusic","name":"网易云音乐","groups":[
-      {"key":1,"name":"网易云音乐 · 启动页","matchTime":10000,"rules":[{"matches":"[text=\"跳过广告\"]"}]}
-    ]}
+    {
+      "id": "com.tencent.mm",
+      "name": "微信",
+      "groups": [
+        {
+          "key": 1,
+          "name": "微信 · 广告关闭按钮",
+          "rules": [
+            {
+              "matches": "[desc=\"关闭广告\"][clickable=true]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tv.danmaku.bili",
+      "name": "哔哩哔哩",
+      "groups": [
+        {
+          "key": 1,
+          "name": "哔哩哔哩 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text=\"跳过片头\"||text=\"跳过片尾\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[vid=\"skip\"||vid=\"splash_skip\"||vid=\"count_down\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.sina.weibo",
+      "name": "微博",
+      "groups": [
+        {
+          "key": 1,
+          "name": "微博 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text=\"跳过验证\"||text=\"绑定手机号\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[vid=\"skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.netease.cloudmusic",
+      "name": "网易云音乐",
+      "groups": [
+        {
+          "key": 1,
+          "name": "网易云音乐 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            ".music.biz.setting.activity.SettingActivity",
+            ".music.biz.search.activity.SearchActivity",
+            ".music.biz.rn.activity.BgMainProcessRNActivity",
+            ".activity.PlayerActivity"
+          ],
+          "excludeMatches": [
+            "[text=\"当前播放\"||text=\"歌词\"||text=\"选择你喜欢的音乐\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[vid=\"ad_skip\"||vid=\"skip_ad\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.douban.frodo",
+      "name": "豆瓣",
+      "groups": [
+        {
+          "key": 1,
+          "name": "豆瓣 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text=\"去绑定邮箱\"||text=\"去设置密码\"||text=\"历史\"||text=\"选择感兴趣的内容\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[text=\"广告\"] + [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[text=\"广告\"] - [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.zhihu.android",
+      "name": "知乎",
+      "groups": [
+        {
+          "key": 1,
+          "name": "知乎 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            ".app.SearchActivity",
+            ".comment.ui.activity.CommentListActivity",
+            ".feature.short_container_feature.ui.ShortContainerHostActivity"
+          ],
+          "excludeMatches": [
+            "[text=\"选择你感兴趣的话题\"||text=\"搜索历史\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[vid=\"btn_skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "知乎 · 首页视频广告",
+          "matchTime": 12000,
+          "activityIds": ".app.ui.activity.AdAlphaVideoActivity",
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "matches": "[vid=\"tv_ad_close\"][clickable=true][visibleToUser=true][enabled=true]"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.tencent.qqmusic",
+      "name": "QQ音乐",
+      "groups": [
+        {
+          "key": 1,
+          "name": "QQ音乐 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            ".business.playernew.view.NewPlayerActivity"
+          ],
+          "excludeMatches": [
+            "[text=\"歌词\"||text=\"播放队列\"||text=\"听歌识曲\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickCenter",
+              "anyMatches": [
+                "[vid=\"skip_ad\"||vid=\"ad_skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.taobao.taobao",
+      "name": "淘宝",
+      "groups": [
+        {
+          "key": 1,
+          "name": "淘宝 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            "com.taobao.browser.BrowserActivity",
+            "com.taobao.android.detail.wrapper.activity.DetailActivity",
+            "com.taobao.message.activity.ChatActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "@[vid*=\"close\"][clickable=true][visibleToUser=true][enabled=true] > [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "淘宝 · 首页促销弹窗",
+          "matchTime": 12000,
+          "actionMaximum": 1,
+          "activityIds": [
+            "com.taobao.tao.welcome.Welcome",
+            "com.taobao.tao.TBMainActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"确定\"||text=\"同意\"||text*=\"登录\"||text*=\"开启通知\"||text=\"取消订单\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "matches": [
+                "[text*=\"限时红包\"||text*=\"领券中心\"||text*=\"新人专享\"][visibleToUser=true]"
+              ],
+              "anyMatches": [
+                "@[desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true] - [vid=\"poplayer_native_state_id\"][visibleToUser=true][enabled=true]",
+                "@[desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true] + [vid=\"poplayer_native_state_id\"][visibleToUser=true][enabled=true]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.jingdong.app.mall",
+      "name": "京东",
+      "groups": [
+        {
+          "key": 1,
+          "name": "京东 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            "com.jd.lib.search.view.Activity.SearchActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"搜索历史\"||text=\"搜索发现\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[vid=\"splash_skip\"||vid=\"ad_skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "京东 · 首页促销弹窗",
+          "matchTime": 12000,
+          "actionMaximum": 1,
+          "activityIds": ".MainFrameActivity",
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"确定\"||text=\"同意\"||text*=\"登录\"||text*=\"开启通知\"||text=\"取消订单\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "anyMatches": [
+                "[text*=\"新人专享\"||text*=\"限时红包\"||text=\"立即领券\"][visibleToUser=true] + @FrameLayout[clickable=true][visibleToUser=true][enabled=true] > [desc=\"关闭\"][visibleToUser=true][enabled=true]",
+                "[text*=\"新人专享\"||text*=\"限时红包\"||text=\"立即领券\"][visibleToUser=true] - @FrameLayout[clickable=true][visibleToUser=true][enabled=true] > [desc=\"关闭\"][visibleToUser=true][enabled=true]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.xunmeng.pinduoduo",
+      "name": "拼多多",
+      "groups": [
+        {
+          "key": 1,
+          "name": "拼多多 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            ".login.LoginActivity",
+            ".activity.NewPageActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"已获得现金\"||text=\"提现\"||text=\"正在直播\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[desc=\"广告\"] + [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "拼多多 · 首页促销弹窗",
+          "matchTime": 12000,
+          "actionMaximum": 1,
+          "activityIds": [
+            ".ui.activity.HomeActivity",
+            ".ui.activity.MainFrameActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"确定\"||text=\"同意\"||text*=\"登录\"||text*=\"开启通知\"||text=\"取消订单\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "anyMatches": [
+                "[text=\"立即抽免单\"||text=\"送你大额现金\"||text=\"去刮奖\"||text=\"去领大额金币\"][visibleToUser=true] + [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]",
+                "[text=\"立即抽免单\"||text=\"送你大额现金\"||text=\"去刮奖\"||text=\"去领大额金币\"][visibleToUser=true] - [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.taobao.idlefish",
+      "name": "闲鱼",
+      "groups": [
+        {
+          "key": 1,
+          "name": "闲鱼 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            ".search_implement.SearchResultActivity",
+            "com.idlefish.flutterbridge.flutterboost.boost.FishFlutterBoostActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"我想要\"||text=\"确认收货\"||text=\"发布宝贝\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[vid=\"fish_layer_container_id\"] >> [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "闲鱼 · 首页促销弹窗",
+          "matchTime": 12000,
+          "actionMaximum": 1,
+          "activityIds": ".maincontainer.activity.MainActivity",
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"确定\"||text=\"同意\"||text*=\"登录\"||text*=\"开启通知\"||text=\"取消订单\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "matches": [
+                "[text*=\"限时红包\"||text=\"立即领券\"][visibleToUser=true]",
+                "WebView[text=\"Rax App\"] >> [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ctrip.android.view",
+      "name": "携程旅行",
+      "groups": [
+        {
+          "key": 1,
+          "name": "携程旅行 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"填写订单\"||text=\"乘机人\"||text=\"选择乘客\"||text=\"立即预订\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[text=\"开屏广告\"] + [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "携程旅行 · 首页促销弹窗",
+          "matchTime": 12000,
+          "actionMaximum": 1,
+          "activityIds": [
+            "ctrip.android.publicproduct.home.view.CtripHomeActivity",
+            "ctrip.business.planthome.CtripPlantHomeActivity",
+            "ctrip.android.publicproduct.home.business.activity.CtripHomeActivity"
+          ],
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"确定\"||text=\"同意\"||text*=\"登录\"||text*=\"开启通知\"||text=\"取消订单\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "anyMatches": [
+                "[text*=\"旅行红包\"||text*=\"酒店优惠券\"||text*=\"机票礼包\"][visibleToUser=true] + [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]",
+                "[text*=\"旅行红包\"||text*=\"酒店优惠券\"||text*=\"机票礼包\"][visibleToUser=true] - [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.taobao.trip",
+      "name": "飞猪旅行",
+      "groups": [
+        {
+          "key": 1,
+          "name": "飞猪旅行 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"选择乘机人\"||text=\"立即预订\"||text=\"出行人\"||text=\"填写订单\"||text=\"确认预订\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[desc=\"开屏广告\"] >> [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.sankuai.meituan",
+      "name": "美团",
+      "groups": [
+        {
+          "key": 1,
+          "name": "美团 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text*=\"开启通知\"||text*=\"打开通知\"||text*=\"位置权限\"||text=\"开启定位\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[text=\"广告\"] - TextView[clickable=true][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        },
+        {
+          "key": 2,
+          "name": "美团 · 首页促销弹窗",
+          "matchTime": 12000,
+          "actionMaximum": 1,
+          "activityIds": "com.meituan.android.pt.homepage.activity.MainActivity",
+          "excludeMatches": [
+            "[text*=\"确认订单\"||text*=\"提交订单\"||text*=\"立即支付\"||text*=\"确认支付\"||text=\"去支付\"||text=\"立即购买\"||text=\"加入购物车\"||text=\"确认付款\"||text=\"立即下单\"||text=\"验证码\"]",
+            "[text=\"确定\"||text=\"同意\"||text*=\"登录\"||text*=\"开启通知\"||text=\"取消订单\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "action": "clickNode",
+              "anyMatches": [
+                "[text*=\"半价神券\"||text*=\"外卖红包\"||text=\"立即抽神券\"][visibleToUser=true] + [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]",
+                "[text*=\"半价神券\"||text*=\"外卖红包\"||text=\"立即抽神券\"][visibleToUser=true] - [text=\"关闭广告\"||desc=\"关闭广告\"||desc=\"关闭弹窗\"||desc=\"关闭\"||desc=\"关闭按钮\"][clickable=true][visibleToUser=true][enabled=true]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.xingin.xhs",
+      "name": "小红书",
+      "groups": [
+        {
+          "key": 1,
+          "name": "小红书 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeActivityIds": [
+            "com.xingin.alioth.search.GlobalSearchActivity",
+            "com.xingin.growth.ob.FloatingObPageActivity",
+            "com.xingin.matrix.notedetail.NoteDetailActivity"
+          ],
+          "excludeMatches": [
+            "[text=\"选择兴趣推荐更精准\"||text=\"首页\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.autonavi.minimap",
+      "name": "高德地图",
+      "groups": [
+        {
+          "key": 1,
+          "name": "高德地图 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text=\"开始导航\"||text=\"结束导航\"||text=\"正在导航\"||text*=\"开启定位\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "com.baidu.BaiduMap",
+      "name": "百度地图",
+      "groups": [
+        {
+          "key": 1,
+          "name": "百度地图 · 开屏广告",
+          "matchTime": 10000,
+          "actionMaximum": 1,
+          "excludeMatches": [
+            "[text=\"开始导航\"||text=\"退出导航\"||text=\"路线偏好\"||text*=\"定位权限\"]"
+          ],
+          "rules": [
+            {
+              "key": 0,
+              "anyMatches": [
+                "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

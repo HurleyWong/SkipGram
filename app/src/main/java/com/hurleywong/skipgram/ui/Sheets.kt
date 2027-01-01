@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hurleywong.skipgram.*
 import com.hurleywong.skipgram.data.*
 import com.hurleywong.skipgram.engine.*
+import kotlinx.coroutines.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 
@@ -177,6 +178,7 @@ import java.time.format.DateTimeFormatter
         }
         Foot("支持单条规则、apps 和 globalGroups。不能完整解析的条件将被忽略，整条规则不执行。")
     }
+    PreviewPanel(d)
 }
 
 @Composable private fun SelectorInput(selector: String, change: (String) -> Unit) {
@@ -229,6 +231,48 @@ import java.time.format.DateTimeFormatter
         Input(code.substring(safeStart,safeEnd),"JSON5 · $safeStart – $safeEnd / "+code.length,code=true) {
             end=safeStart+it.length
             change(code.replaceRange(safeStart,safeEnd,it))
+        }
+    }
+}
+
+@Composable private fun PreviewPanel(draft: Draft) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Line(16)
+    Cell(icons.Search,Sky,"单节点试匹配", "只检查当前草稿，不保存、不点击",checked=open,onToggle={ open=it })
+    if (!open) return
+    var pkg by rememberSaveable { mutableStateOf(draft.pkg.ifBlank { "org.demo.fixture" }) }
+    var activity by rememberSaveable { mutableStateOf(draft.activity.ifBlank { ".Splash" }) }
+    var text by rememberSaveable { mutableStateOf("跳过广告") }
+    var desc by rememberSaveable { mutableStateOf("") }
+    var vid by rememberSaveable { mutableStateOf("skip") }
+    var clickable by rememberSaveable { mutableStateOf(true) }
+    Input(pkg,"模拟包名") { pkg=it }
+    Input(activity,"模拟 Activity") { activity=it }
+    Input(text,"文字 text") { text=it }
+    Input(desc,"内容描述 desc") { desc=it }
+    Input(vid,"控件 ID（vid 或完整 id）") { vid=it }
+    Cell(icons.TouchApp,Sky,"节点可点击",checked=clickable,onToggle={ clickable=it })
+    val sample = RuleSample(pkg,activity,text,desc,vid,clickable)
+    key(draft,sample) {
+        val scope = rememberCoroutineScope()
+        var result by remember { mutableStateOf("") }
+        var busy by remember { mutableStateOf(false) }
+        if (result.isNotEmpty()) Label(result,14,if(result.startsWith("命中")) Green else tg.ink,
+            FontWeight.Medium,Modifier.padding(horizontal=18.dp,vertical=8.dp))
+        else Foot("模拟进入应用 1 秒时的一个可见 TextView。可把文字改成「跳过此步」复测。层级、其他节点和实际点击效果需另行验证。")
+        Box(Modifier.fillMaxWidth().padding(horizontal=14.dp),Alignment.CenterEnd) {
+            TextAction(if (busy) "检查中…" else "开始试匹配") {
+                if (!busy) {
+                    busy=true
+                    scope.launch {
+                        result = try {
+                            withContext(Dispatchers.Default) { sample.check(draft.raw()) }
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { "检查失败 · " + e.message.orEmpty().take(100) }
+                        finally { busy=false }
+                    }
+                }
+            }
         }
     }
 }

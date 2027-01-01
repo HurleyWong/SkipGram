@@ -1,0 +1,11 @@
+{
+  // 演示用包名、页面和控件 ID，按实际节点修改
+  name: '示例应用 · 开屏广告',
+  appId: 'org.demo.fixture',
+  activityIds: '.Splash',
+  matchTime: 10000,
+  actionMaximum: 1,
+  matches: '[vid="skip"][clickable=true][text~="跳过(广告| [0-9]{1,2}[sS])"]',
+  excludeMatches: '[text="绑定手机号" || text="确认订单"]',
+  action: 'clickNode',
+}

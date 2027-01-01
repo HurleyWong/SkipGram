@@ -20,23 +20,31 @@
 
 ## 规则
 
-[内置文件](app/src/main/assets/default_rules.json) 包含中英文跳过关键词、倒计时变体，以及微信、哔哩哔哩、微博和网易云音乐的基础选择器。应用版本、广告 SDK 或无障碍节点变化可能导致规则失效。不会识别没有可访问节点的纯图片、视频或画布广告。
+**[跳过规则开发指南](docs/rules.md)** · [可导入的 JSON5 示例](docs/example.json5) · [本地 XML 检查工具](tools/inspect_rule.py)
+
+v1.2.0 的[内置文件](app/src/main/assets/default_rules.json)共 25 条规则，含 1 条通用规则与 17 个应用的 24 条专用规则。应用涵盖豆瓣、知乎、网易云音乐、QQ音乐、淘宝、京东、拼多多、闲鱼、携程旅行、飞猪旅行、美团、小红书、高德地图、百度地图、微信、哔哩哔哩和微博。
+
+打开「规则 → 内置跳过规则」，按名称或包名查找并展开应用。开屏与部分首页促销弹窗分别控制。除微信外，上述应用已从内置通用组排除，避免专用规则拒绝匹配后再次触发。其他订阅仍独立生效。需要完全禁用某应用时，使用「应用白名单」。
+
+专用条件有模拟节点回归测试，尚未逐一验证商业应用的当前版本。纯图片、视频、画布及未暴露可访问节点的广告可能无法定位。升级后请确认首页服务状态。
 
 打开「规则 → 新建规则」。可按包名、Activity、文字、控件 ID 或内容描述配置。优先限定包名和具体页面，避免仅用“关闭”等宽泛文字。复杂规则可切换到 JSON5。以下示例仅匹配演示包中的启动页面。
 
 ~~~json5
 {
-  name: '启动广告',
-  appId: 'org.example.reader',
-  activityIds: '.SplashActivity',
-  matches: '[vid="skip"][text^="跳过"]',
-  excludeMatches: '[text="跳过此步"]',
+  // 演示用包名、页面和控件 ID，按实际节点修改
+  name: '示例应用 · 开屏广告',
+  appId: 'org.demo.fixture',
+  activityIds: '.Splash',
   matchTime: 10000,
-  action: 'click',
+  actionMaximum: 1,
+  matches: '[vid="skip"][clickable=true][text~="跳过(广告| [0-9]{1,2}[sS])"]',
+  excludeMatches: '[text="绑定手机号" || text="确认订单"]',
+  action: 'clickNode',
 }
 ~~~
 
-点击底部导航中央的加号，选择「导入规则文件」，可导入 JSON 或 JSON5，核对内容后保存。点开来源可编辑本地文件、导出原文或移除来源。大文件分段编辑，文件读取上限为 4 MiB。规则组可以开关，展开后可单独控制每条规则。
+保存前可展开「单节点试匹配」检查草稿，测试不会发出点击。点击底部导航中央的加号，选择「导入规则文件」，可导入 JSON 或 JSON5，核对内容后保存。点开来源可编辑本地文件、导出原文或移除来源。大文件分段编辑，文件读取上限为 4 MiB。规则组可以开关，展开后可单独控制每条规则。
 
 ### 订阅社区规则
 
@@ -115,10 +123,10 @@ sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 | SKIPGRAM_KEY_PASSWORD | 私钥密码 |
 
 ~~~sh
-git tag v1.1.1
-git push origin v1.1.1
+git tag v1.2.1
+git push origin v1.2.1
 ~~~
 
-CI 以标签生成应用版本号，保留同一标签已发布的 APK。手动构建其他版本时使用 `./gradlew assembleRelease -PreleaseVersion=1.1.1`。临时签名无法覆盖安装首发版，请勿用其分发常规更新。
+CI 以标签生成应用版本号，保留同一标签已发布的 APK。手动构建其他版本时使用 `./gradlew assembleRelease -PreleaseVersion=1.2.1`。临时签名无法覆盖安装首发版，请勿用其分发常规更新。
 
 SkipGram 是独立开源项目，与 Telegram、GKD 或其社区订阅作者无隶属关系。

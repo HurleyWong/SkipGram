@@ -10,7 +10,7 @@ class EngineTest {
     private fun defaults() = RuleParser.parse(BUILTIN,File("src/main/assets/default_rules.json").readText())
     @Test fun builtinAndFalsePositives() {
         val s = defaults()
-        assertEquals(5, s.count)
+        assertEquals(25, s.count)
         assertEquals(0,s.skipped)
         val r = s.byApp.getValue(ALL).single().rules.single()
         for (text in listOf("跳过","Skip","SKIP AD","关闭广告","5 秒 跳过","跳过 (3s)"))

@@ -9,7 +9,7 @@ const val BUILTIN = "builtin"
 const val ALL = "*"
 
 data class GroupSpec(val id: String, val name: String, val pkg: String, val appName: String,
-    val enabled: Boolean, val rules: List<Rule>)
+    val enabled: Boolean, val rules: List<Rule>, val excludedApps: Set<String> = emptySet())
 
 class Source(val id: String, val name: String, val raw: String, val url: String,
     val groups: List<GroupSpec>, val skipped: Int, val modified: Long) {
@@ -79,6 +79,8 @@ object RuleParser {
             require(pkg == ALL || pkg.matches(appPattern)) { "无效包名" }
             val key = g.str("key") ?: index.toString()
             require(key.matches(keyPattern)) { "规则组 key 无效" }
+            val excludedApps = g.strings("excludeAppIds").toSet()
+            require(excludedApps.all { it.matches(appPattern) }) { "无效的排除包名" }
             val groupId = "$id/$pkg/$key"
             require(ids.add(groupId)) { "规则组 key 重复" }
             val name = g.str("name") ?: "自定义规则"
@@ -94,6 +96,7 @@ object RuleParser {
                     fun list(k: String) = if (r.has(k)) r.strings(k) else g.strings(k)
                     fun long(k: String, default: Long) = option(k)?.toLong() ?: default
                     require(unsupported.none { (g !== root && g.has(it)) || r.has(it) }) { "包含暂不支持的条件" }
+                    require(r === g || !r.has("excludeAppIds")) { "excludeAppIds 请放在规则组上" }
                     val action = option("action") ?: "click"
                     require(action in actions) { "不支持该动作" }
                     val matches = r.strings("matches").map(::selector)
@@ -122,7 +125,7 @@ object RuleParser {
                     null
                 }
             }
-            if (rules.isNotEmpty()) groups.add(GroupSpec(groupId,name,pkg,app,enabled,rules))
+            if (rules.isNotEmpty()) groups.add(GroupSpec(groupId,name,pkg,app,enabled,rules,excludedApps))
         }
         root.objects("globalGroups").forEachIndexed { i,g -> group(g, ALL, "全部应用", i) }
         root.objects("apps").forEach { a ->

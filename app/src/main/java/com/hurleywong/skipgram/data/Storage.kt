@@ -210,7 +210,7 @@ fun List<Source>.rulesFor(pkg: String, options: Options): List<Rule> {
     for (scope in listOf(pkg,ALL)) for (s in ordered) {
         if (!options.enabled(s.id) || !options.enabled(s.id + "/" + pkg)) continue
         for (g in s.byApp[scope].orEmpty()) {
-            if (!options.enabled(g.id,g.enabled)) continue
+            if (pkg in g.excludedApps || !options.enabled(g.id,g.enabled)) continue
             g.rules.filterTo(out) { options.enabled(it.id,it.enabled) }
         }
     }

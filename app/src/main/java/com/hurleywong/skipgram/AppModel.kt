@@ -16,7 +16,7 @@ enum class Page(val title: String) { HOME("SkipGram"), RULES("规则与订阅"),
 enum class Popup { NONE, ADD, EDIT, SUBSCRIBE, DELETE, CLEAR, HELP, THEME, FILTER, UPDATE, EXCLUDE }
 
 data class Draft(val id: String? = null, val name: String = "", val pkg: String = "",
-    val activity: String = "", val selector: String = "[text^=\"跳过\"]", val center: Boolean = false,
+    val activity: String = "", val selector: String = "[text=\"跳过广告\"]", val center: Boolean = false,
     val code: String? = null) {
     fun raw(): String {
         if (code != null) return code
