@@ -29,6 +29,7 @@ class SkipService : AccessibilityService() {
     private var started = 0L
     private var worker: Job? = null
     private var dirty = false
+    private var gestureReadyAt = 0L
     private var lastClick = 0L
     private var tapping = false
     private val selection = ActiveRules()
@@ -78,6 +79,7 @@ class SkipService : AccessibilityService() {
                 hits.clear()
             }
             window = event.windowId
+            gestureReadyAt = elapsedRealtime() + 600
         }
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val cls = event.className?.toString().orEmpty()
@@ -132,8 +134,10 @@ class SkipService : AccessibilityService() {
                 if (root.packageName?.toString() != app || root.windowId != expected) return@withContext null
                 val nodes = ArrayList<Node>(64)
                 // Parallel arrays keep the BFS order without a Triple and a hash entry per node.
-                val parents = if (onlyWords) null else arrayOfNulls<Node>(220)
-                val indices = if (onlyWords) null else IntArray(220)
+                // Some splash overlays share a large window with the underlying home feed.
+                val limit = scanLimit(app)
+                val parents = if (onlyWords) null else arrayOfNulls<Node>(limit)
+                val indices = if (onlyWords) null else IntArray(limit)
                 val bounds = Rect()
                 var partial = false
                 var cursor = 0
@@ -157,7 +161,7 @@ class SkipService : AccessibilityService() {
                             bounds.width(),bounds.height(),slot).also { nodes.add(it) }
                     }
                     for (i in 0 until x.childCount) {
-                        if (collected.size >= 220) { partial = true; break }
+                        if (collected.size >= limit) { partial = true; break }
                         val child = x.getChild(i) ?: continue
                         parents?.set(collected.size,n)
                         indices?.set(collected.size,i)
@@ -172,6 +176,16 @@ class SkipService : AccessibilityService() {
                 null
             } ?: return
             val (rule,n,x) = result
+            // The launch animation can consume a successful gesture without delivering
+            // it to the app. Release the nodes and rescan the live window once settled.
+            val wait = gestureReadyAt - elapsedRealtime()
+            if (wait > 0 && epoch == generation && (rule.action == "clickCenter" || !n.clickable)) {
+                collected.forEach(::recycle)
+                collected.clear()
+                delay(wait)
+                if (epoch == generation) dirty = true
+                return
+            }
             if (epoch != generation || store.options.value != options || store.sources.value !== sources ||
                 lock.isKeyguardLocked || !x.refresh() || !x.isVisibleToUser || !x.isEnabled ||
                 x.isPassword || x.isEditable || x.packageName?.toString() != app || x.windowId != window ||
@@ -183,6 +197,16 @@ class SkipService : AccessibilityService() {
             current.getBoundsInScreen(frame)
             recycle(current)
             if (!valid) return
+            // A structural SDK match is safe only for a compact, upper-right square.
+            // Never infer the tap point from screen dimensions.
+            if (rule.id.startsWith("builtin/") && (app=="com.douban.frodo" || app=="com.zhihu.android") &&
+                n.name=="android.view.View" && n.text==null && n.desc==null) {
+                val icon = Rect()
+                x.getBoundsInScreen(icon)
+                if (!frame.contains(icon) || icon.width() !in 48..190 || icon.width()!=icon.height() ||
+                    icon.centerX() < frame.left + frame.width()*0.7f ||
+                    icon.centerY() > frame.top + frame.height()*0.25f) return
+            }
             if (rule.action != "clickCenter" && x.isClickable && x.performAction(Info.ACTION_CLICK)) {
                 record(app,rule,"节点点击",epoch)
             } else if (rule.action != "clickNode") {

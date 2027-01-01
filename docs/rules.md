@@ -122,7 +122,7 @@ python3 tools/inspect_rule.py sg-window.xml --package org.demo.fixture --activit
 
 | 应用 | 专用条件或保护 |
 | --- | --- |
-| 豆瓣 | 广告标记和倒计时，避开邮箱、密码设置 |
+| 豆瓣 | sdk_view 下的文字、视频按钮及特定层级的小方块。忽略整屏 skip，避开邮箱、密码设置 |
 | 知乎 | btn_skip、广告视频页 tv_ad_close，排除搜索及评论 |
 | 网易云音乐、QQ音乐 | 区分开屏与播放器。QQ音乐开屏采用实时中心点手势 |
 | 淘宝、京东 | 识别可点击父容器及首页促销，排除交易和搜索等页面 |
@@ -133,3 +133,20 @@ python3 tools/inspect_rule.py sg-window.xml --package org.demo.fixture --activit
 | 微信、哔哩哔哩、微博 | 保留原应用支持，收窄部分开屏条件 |
 
 编写时参考了 [AIsouler v406](https://github.com/AIsouler/GKD_subscription)、[Lin-arm 公开规则](https://github.com/Lin-arm/GKD_subscription/tree/16f01ea93191fd0b21dfe68a4b7c422033038751) 中的包名、控件线索与排除场景，并通过[小米应用商店](https://app.mi.com/details?id=com.taobao.trip)核对飞猪包名。规则按本项目引擎重新编写，未内置整份第三方订阅。飞猪等缺乏稳定控件证据的场景采用保守的文字和层级条件。测试覆盖模拟节点及演示应用，尚未逐一验证这些商业应用的当前版本。
+
+### 用豆瓣排查一次漏跳
+
+1. 确认首页服务运行中，豆瓣和「豆瓣 · 开屏广告」开关均开启，应用没有加入白名单。暂时停用其他豆瓣规则，确保测试只观察一个来源。
+2. 在广告仍可见时，用已授权的 ADB 运行下面的命令。若导出时广告已消失，可在应用启动前准备好命令，重新尝试。部分动态页面不允许导出或持续变化，可能拿不到有效的 XML。
+
+   ```sh
+   adb shell uiautomator dump /sdcard/skipgram-window.xml
+   adb pull /sdcard/skipgram-window.xml ./douban-window.xml
+   adb shell rm /sdcard/skipgram-window.xml
+   ```
+
+3. 在本机搜索 `sdk_view`、`jad_video_skip_btn`、`跳过`。核对目标及最近几层父节点的 class、resource-id、clickable、bounds。只保留必要的脱敏片段，删除账号、聊天、搜索、地址等信息，不公开上传整个文件。
+4. [文字样本](https://i.gkd.li/i/17687115)中，倒计时和按钮分属不同节点。文字末尾带空格，可在广告容器内用 `[vid="sdk_view"] >> LinearLayout > TextView[text~="跳过[ ]*"]` 定位，实际规则还限制尺寸和可见性。[视频样本](https://i.gkd.li/i/26608409)应选择带倒计时的可点击父控件。若只看到等于全屏大小的 `skip`，不要直接点击它。
+5. 在设备上分别检查冷启动、后台返回和内外屏切换。记录是否关闭、是否打开广告、对应规则名和点击方式。再试搜索页和升级弹窗，确认没有误触。单节点试匹配无法模拟父子关系。
+
+本地快照回放可设置环境变量 `SKIPGRAM_REPLAY` 指向私有测试目录。将旧版内置文件放在 `old.json`，GKD 节点 JSON 放在 `nodes/<数字编号>.json`，`cases.json` 使用形如 `{"17687115":["com.douban.frodo","splash"]}` 的索引。运行 `./gradlew :app:testDebugUnitTest --rerun` 后查看目录内的 `report.tsv`。回放会按包名、页面、首秒时点、遍历数量上限和排除条件选择节点，无法复现 Binder 延迟、系统动画、节点刷新失败或实际点击效果。

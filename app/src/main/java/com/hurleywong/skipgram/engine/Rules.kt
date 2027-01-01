@@ -158,3 +158,10 @@ fun allowedWindow(pkg: String, activity: String): Boolean =
 
 fun protectedText(s: String?) = s != null && s.length >= 4 &&
     protectedTerms.any { s.contains(it,true) }
+
+// Keep the time budget unchanged even for large home pages.
+internal fun scanLimit(pkg: String) = when (pkg) {
+    "com.jingdong.app.mall", "com.taobao.taobao", "com.baidu.BaiduMap" -> 540
+    "tv.danmaku.bili", "com.douban.frodo" -> 300
+    else -> 220
+}

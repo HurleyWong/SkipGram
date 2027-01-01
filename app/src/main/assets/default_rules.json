@@ -1,7 +1,7 @@
 {
   "id": 1,
   "name": "内置跳过规则",
-  "version": 2,
+  "version": 3,
   "globalGroups": [
     {
       "key": 1,
@@ -120,7 +120,7 @@
             {
               "key": 0,
               "anyMatches": [
-                "[vid=\"ad_skip\"||vid=\"skip_ad\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
+                "[vid=\"skipBtn\"||vid=\"ad_skip\"||vid=\"skip_ad\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
             }
@@ -144,6 +144,11 @@
             {
               "key": 0,
               "anyMatches": [
+                "[vid=\"sdk_view\"][visibleToUser=true] >> @[vid=\"jad_video_skip_btn\"][clickable=true][visibleToUser=true] >> [vid=\"jad_tv_video_count\"][text^=\"跳过\"]",
+                "[vid=\"sdk_view\"][visibleToUser=true] >> LinearLayout > TextView[text~=\"跳过[ ]*\"][visibleToUser=true][width>0&&width<500&&height>0&&height<250]",
+                "[vid=\"sdk_view\"][visibleToUser=true] > FrameLayout > FrameLayout[index=1][childCount=4] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=2]",
+                "[vid=\"sdk_view\"][visibleToUser=true] > FrameLayout[childCount=3] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=2]",
+                "[vid=\"sdk_view\"][visibleToUser=true] > FrameLayout[childCount=2] > FrameLayout[index=1][childCount=3] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=1]",
                 "[text=\"广告\"] + [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[text=\"广告\"] - [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
@@ -174,6 +179,8 @@
             {
               "key": 0,
               "anyMatches": [
+                "[vid=\"launch_layout\"] > [vid=\"show_layout\"] > FrameLayout > FrameLayout[index=1][childCount=4] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=2]",
+                "[vid=\"show_layout\"] >> FrameLayout[childCount=2] > @TextView[text=\"跳过\"] + [text~=\"[0-9]{1,2}\"]",
                 "[vid=\"btn_skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
@@ -215,6 +222,7 @@
               "key": 0,
               "action": "clickCenter",
               "anyMatches": [
+                "[vid=\"k9p\"] >> [text=\"跳过\"][width>0&&width<320&&height>0&&height<160][visibleToUser=true]",
                 "[vid=\"skip_ad\"||vid=\"ad_skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
@@ -244,6 +252,7 @@
             {
               "key": 0,
               "anyMatches": [
+                "[vid=\"layout_ad_logo\"] > @[vid=\"close\"][clickable=true] > [vid=\"close_txt\"][text=\"跳过广告\"]",
                 "@[vid*=\"close\"][clickable=true][visibleToUser=true][enabled=true] > [text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
@@ -299,6 +308,7 @@
             {
               "key": 0,
               "anyMatches": [
+                "@RelativeLayout[desc=\"跳过\"][clickable=true][childCount=1][visibleToUser=true] > TextView[text=\"跳过\"]",
                 "[vid=\"splash_skip\"||vid=\"ad_skip\"][text=\"跳过\"||desc=\"跳过\"||text=\"Skip\"||desc=\"Skip\"][visibleToUser=true][enabled=true]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
@@ -573,6 +583,7 @@
             {
               "key": 0,
               "anyMatches": [
+                "@[vid=\"skip_layout\"][clickable=true] > [vid=\"splash_count_down_view\"][text^=\"跳过广告\"]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
             }
@@ -619,6 +630,7 @@
             {
               "key": 0,
               "anyMatches": [
+                "[vid=\"half_container\"] >> [vid=\"ms_skipView\"][visibleToUser=true][width>0&&width<200&&height>0&&height<200]",
                 "[visibleToUser=true][enabled=true][text.length<=16&&text~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"||desc.length<=16&&desc~=\"(?i)(?:跳过广告|跳過廣告|关闭广告|skip[ ]?ad|(?:广告[ ]*)?[0-9]{1,2}[ ]*(?:s|秒)?[ ]*(?:后)?[ ]*(?:跳过|skip)|(?:跳过(?:广告)?|跳過|skip(?: ad)?)[ |·（(:：-]*[0-9]{1,2}[ ]*(?:s|秒)?[）)]?)\"]"
               ]
             }
