@@ -4,7 +4,7 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val releaseVersion = providers.gradleProperty("releaseVersion").orElse("1.2.2").get()
+val releaseVersion = providers.gradleProperty("releaseVersion").orElse("1.3.0").get()
 val parts = releaseVersion.split(".").map(String::toInt)
 require(parts.size == 3 && parts[0] in 0..2099 && parts.drop(1).all { it in 0..999 })
 val localStore = rootProject.file(".local-signing/skipgram.p12")

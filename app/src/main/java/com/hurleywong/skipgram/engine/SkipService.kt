@@ -29,6 +29,8 @@ class SkipService : AccessibilityService() {
     private var started = 0L
     private var worker: Job? = null
     private var probes: Job? = null
+    private var pictures = 0
+    private var nextPicture = 0L
     private var dirty = false
     private var gestureReadyAt = 0L
     private var lastClick = 0L
@@ -97,6 +99,8 @@ class SkipService : AccessibilityService() {
                 // A new hot splash may appear without any intervening package change.
                 started = elapsedRealtime()
                 hits.remove(DOUBAN_RULE)
+                pictures = 0
+                nextPicture = started + 600
                 store.doubanStatus.value = "检测到豆瓣开屏，等待广告控件"
                 val epoch = generation
                 probes = scope.launch {
@@ -154,6 +158,7 @@ class SkipService : AccessibilityService() {
         val onlyWords = candidates.size == 1 && candidates[0].keyword != null
         val expected = window
         val splash = isDoubanSplash(app,activity) && candidates.any { it.id == DOUBAN_RULE }
+        var visualCandidate = false
         val collected = ArrayList<Info>(64)
         try {
             val result = withContext(Dispatchers.IO) {
@@ -214,13 +219,41 @@ class SkipService : AccessibilityService() {
                     return@withContext Triple(rule,target,collected[target.slot])
                 }
                 if (splash) {
+                    val rule = candidates.first { it.id == DOUBAN_RULE }
+                    visualCandidate = options.doubanVision && !partial && hasAdLayer(nodes) &&
+                        rule.except.none { it.find(nodes) != null }
                     val status = doubanStatus(nodes,partial) ?: "未检测到可匹配的广告控件"
                     withContext(Dispatchers.Main.immediate) {
                         if (epoch == generation) store.doubanStatus.value = status
                     }
                 }
                 null
-            } ?: return
+            }
+            if (result == null) {
+                if (Build.VERSION.SDK_INT >= 34 && visualCandidate && epoch == generation &&
+                    time >= nextPicture && pictures < 3 && time-started < 4400) {
+                    collected.forEach(::recycle)
+                    collected.clear()
+                    val adRule = candidates.first { it.id == DOUBAN_RULE }
+                    fun valid() = epoch == generation && options == store.options.value &&
+                        sources === store.sources.value && !lock.isKeyguardLocked && !tapping &&
+                        eligible(adRule,elapsedRealtime()) && isDoubanSplash(pkg,activity)
+                    if (!valid()) return
+                    val frame = adFrame(expected) ?: return
+                    nextPicture = elapsedRealtime()+700
+                    pictures++
+                    val capturedAt = elapsedRealtime()
+                    val hit = readSkipLabel(expected,frame.width(),frame.height())
+                    if (!valid()) return
+                    if (hit == null) {
+                        store.doubanStatus.value = "本机识图未找到可靠的跳过文字，或系统限制了窗口截取"
+                        return
+                    }
+                    if (elapsedRealtime()-capturedAt > 500 || adFrame(expected) != frame || !valid()) return
+                    tap(frame.left+hit.x.toFloat(),frame.top+hit.y.toFloat(),app,adRule,epoch,"本机识图手势")
+                }
+                return
+            }
             val (rule,n,x) = result
             // The launch animation can consume a successful gesture without delivering
             // it to the app. Release the nodes and rescan the live window once settled.
@@ -260,18 +293,31 @@ class SkipService : AccessibilityService() {
                 val rect = Rect()
                 x.getBoundsInScreen(rect)
                 if (rect.isEmpty || !frame.contains(rect.centerX(),rect.centerY())) return
-                val path = Path().apply { moveTo(rect.exactCenterX(),rect.exactCenterY()) }
-                val gesture = GestureDescription.Builder()
-                    .addStroke(GestureDescription.StrokeDescription(path,0,55)).build()
-                tapping = dispatchGesture(gesture,object : GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription) {
-                        tapping = false
-                        record(app,rule,"中心点手势",epoch)
-                    }
-                    override fun onCancelled(gestureDescription: GestureDescription) { tapping = false }
-                },null)
+                tap(rect.exactCenterX(),rect.exactCenterY(),app,rule,epoch,"中心点手势")
             }
         } finally { collected.forEach(::recycle) }
+    }
+
+    private fun adFrame(expected:Int):Rect? {
+        val root = rootInActiveWindow ?: return null
+        if (!root.refresh() || root.windowId!=expected || root.packageName?.toString()!=DOUBAN) return null
+        val frame=Rect().also { root.getBoundsInScreen(it) }
+        return frame.takeIf { !it.isEmpty && root.findAccessibilityNodeInfosByViewId("$DOUBAN:id/ad_parent")
+            .any { ad -> ad.windowId==expected && ad.isVisibleToUser && ad.packageName?.toString()==DOUBAN &&
+                Rect().also { r -> ad.getBoundsInScreen(r) }.contains(frame.centerX(),frame.centerY()) } }
+    }
+
+    private fun tap(x:Float,y:Float,app:String,rule:Rule,epoch:Int,method:String) {
+        val path = Path().apply { moveTo(x,y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path,0,55)).build()
+        tapping = dispatchGesture(gesture,object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription) {
+                tapping = false
+                record(app,rule,method,epoch)
+            }
+            override fun onCancelled(gestureDescription: GestureDescription) { tapping = false }
+        },null)
     }
 
     @Suppress("DEPRECATION")

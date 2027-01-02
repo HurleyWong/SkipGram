@@ -16,3 +16,8 @@ internal fun doubanStatus(nodes: List<Node>, partial: Boolean): String? = when {
         "已发现广告容器，未找到可安全点击的按钮"
     else -> null
 }
+
+internal fun hasAdLayer(nodes:List<Node>):Boolean =
+    nodes.any { it.visible && (it.vid=="ad_view" || it.vid=="sdk_view") &&
+        it.parent?.vid=="ad_parent" && it.width>0 && it.height>0 } &&
+    nodes.none { it.visible && it.vid=="ad_loading_view" }

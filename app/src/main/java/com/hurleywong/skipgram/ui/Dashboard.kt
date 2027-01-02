@@ -285,6 +285,12 @@ import kotlinx.coroutines.withContext
         item {
             val status by vm.repo.doubanStatus.collectAsStateWithLifecycle()
             Group("豆瓣开屏诊断") {
+                if (android.os.Build.VERSION.SDK_INT >= 34) {
+                    Cell(icons.VisibilityOff,Sky,"豆瓣本机识图","仅在开屏规则未命中时启用",
+                        checked=o.doubanVision,onToggle={ vm.flag("doubanVision",it) })
+                    Foot("开启后截取豆瓣开屏窗口，在本机查找右上方白色“跳过”并点击。图像不保存、不上传。识别可能有误，可随时关闭。")
+                } else Foot("本机识图需要 Android 14 或更高版本。")
+                Line()
                 Foot(status)
             }
             Foot("只在内存中显示最近一次检测结果。点击已发送不代表广告已经关闭。")

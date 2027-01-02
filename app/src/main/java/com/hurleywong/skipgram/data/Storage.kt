@@ -60,7 +60,7 @@ private val Context.prefs by preferencesDataStore("options")
 data class Options(
     val active: Boolean = true, val notice: Boolean = false, val hidden: Boolean = false,
     val auto: Boolean = true, val theme: String = "跟随系统",
-    val off: Set<String> = emptySet(), val on: Set<String> = emptySet()
+    val off: Set<String> = emptySet(), val on: Set<String> = emptySet(), val doubanVision: Boolean = false
 ) {
     fun enabled(key: String, default: Boolean = true) = key !in off && (default || key in on)
 }
@@ -75,7 +75,7 @@ class Store(val context: Context) {
         Options(it[booleanPreferencesKey("active")] ?: true, it[booleanPreferencesKey("notice")] ?: false,
             it[booleanPreferencesKey("hidden")] ?: false, it[booleanPreferencesKey("auto")] ?: true,
             it[stringPreferencesKey("theme")] ?: "跟随系统", it[stringSetPreferencesKey("off")].orEmpty(),
-            it[stringSetPreferencesKey("on")].orEmpty())
+            it[stringSetPreferencesKey("on")].orEmpty(),it[booleanPreferencesKey("doubanVision")] ?: false)
     }.stateIn(scope, SharingStarted.Eagerly, Options(active = false))
     val events by lazy { Room.databaseBuilder(context, History::class.java, "history.db").build().events() }
     private val day by lazy { callbackFlow {
