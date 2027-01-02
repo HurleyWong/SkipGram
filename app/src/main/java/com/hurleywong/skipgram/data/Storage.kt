@@ -114,6 +114,7 @@ class Store(val context: Context) {
     val sources = data.asStateFlow()
     private val loaded = CompletableDeferred<Unit>()
     val connected = MutableStateFlow(false)
+    val doubanStatus = MutableStateFlow("本次服务运行期间尚未检测到豆瓣开屏")
     val busy = MutableStateFlow(false)
 
     private val started = java.util.concurrent.atomic.AtomicBoolean(false)

@@ -283,6 +283,13 @@ import kotlinx.coroutines.withContext
             Foot("白名单中的应用会停用所有规则，包括通用关键词。")
         }
         item {
+            val status by vm.repo.doubanStatus.collectAsStateWithLifecycle()
+            Group("豆瓣开屏诊断") {
+                Foot(status)
+            }
+            Foot("只在内存中显示最近一次检测结果。点击已发送不代表广告已经关闭。")
+        }
+        item {
             Group("外观与版本") {
                 Cell(icons.Palette,Purple,"外观",value=o.theme) { vm.popup=Popup.THEME }
                 Line()

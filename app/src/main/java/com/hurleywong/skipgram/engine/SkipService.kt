@@ -28,6 +28,7 @@ class SkipService : AccessibilityService() {
     private var window = -1
     private var started = 0L
     private var worker: Job? = null
+    private var probes: Job? = null
     private var dirty = false
     private var gestureReadyAt = 0L
     private var lastClick = 0L
@@ -70,6 +71,7 @@ class SkipService : AccessibilityService() {
             event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
         val app = event.packageName?.toString() ?: return
         val previous = generation
+        val previousActivity = activity
         if (pkg != app || window != event.windowId) {
             generation++
             if (pkg != app) {
@@ -88,7 +90,28 @@ class SkipService : AccessibilityService() {
                 generation++
             }
         }
-        if (previous != generation) allowed = allowedWindow(pkg,activity)
+        if (previous != generation) {
+            probes?.cancel()
+            allowed = allowedWindow(pkg,activity)
+            if (isDoubanSplash(pkg,activity) && activity != previousActivity) {
+                // A new hot splash may appear without any intervening package change.
+                started = elapsedRealtime()
+                hits.remove(DOUBAN_RULE)
+                store.doubanStatus.value = "检测到豆瓣开屏，等待广告控件"
+                val epoch = generation
+                probes = scope.launch {
+                    for (offset in splashProbes) {
+                        delay((started + offset - elapsedRealtime()).coerceAtLeast(1))
+                        if (generation != epoch || hits.containsKey(DOUBAN_RULE)) break
+                        if (selection.forApp(pkg,store.sources.value,store.options.value).none { it.id==DOUBAN_RULE }) {
+                            store.doubanStatus.value = "内置豆瓣规则未启用，请检查服务、白名单和规则开关"
+                            continue
+                        }
+                        if (!tapping) enqueue()
+                    }
+                }
+            }
+        }
         if (!allowed || tapping) return
         // Check at the earliest scan time so delays that expire during debounce still run.
         val due = elapsedRealtime() + DEBOUNCE_MS
@@ -96,6 +119,10 @@ class SkipService : AccessibilityService() {
         val rules = selection.forApp(pkg,store.sources.value,store.options.value)
         // An exhausted splash rule should not wake a scan on each scroll event.
         if (rules.none { eligible(it,due) }) return
+        enqueue()
+    }
+
+    private fun enqueue() {
         dirty = true
         if (worker?.isActive == true) return
         // Conflate bursts without starving continuous countdowns.
@@ -126,12 +153,25 @@ class SkipService : AccessibilityService() {
         if (candidates.isEmpty() || lock.isKeyguardLocked) return
         val onlyWords = candidates.size == 1 && candidates[0].keyword != null
         val expected = window
+        val splash = isDoubanSplash(app,activity) && candidates.any { it.id == DOUBAN_RULE }
         val collected = ArrayList<Info>(64)
         try {
             val result = withContext(Dispatchers.IO) {
                 val root = rootInActiveWindow ?: return@withContext null
                 collected.add(root)
                 if (root.packageName?.toString() != app || root.windowId != expected) return@withContext null
+                // The home feed sits underneath the ad in the same Android window.
+                // Inspect the dedicated splash subtree when uniquely identifiable.
+                if (splash && candidates.size == 1) {
+                    val layers = root.findAccessibilityNodeInfosByViewId("$DOUBAN:id/splash")
+                    val layer = layers.singleOrNull()?.takeIf { it.isVisibleToUser &&
+                        it.windowId == expected && it.packageName?.toString() == app &&
+                        it.viewIdResourceName == "$DOUBAN:id/splash" }
+                    if (layer != null) {
+                        collected[0] = layer
+                        if (root !== layer) recycle(root)
+                    } else layers.filter { it !== root }.forEach(::recycle)
+                }
                 val nodes = ArrayList<Node>(64)
                 // Parallel arrays keep the BFS order without a Triple and a hash entry per node.
                 // Some splash overlays share a large window with the underlying home feed.
@@ -172,6 +212,12 @@ class SkipService : AccessibilityService() {
                     if (partial && rule.except.isNotEmpty()) continue
                     val target = runCatching { rule.find(nodes) }.getOrNull() ?: continue
                     return@withContext Triple(rule,target,collected[target.slot])
+                }
+                if (splash) {
+                    val status = doubanStatus(nodes,partial) ?: "未检测到可匹配的广告控件"
+                    withContext(Dispatchers.Main.immediate) {
+                        if (epoch == generation) store.doubanStatus.value = status
+                    }
                 }
                 null
             } ?: return
@@ -232,6 +278,7 @@ class SkipService : AccessibilityService() {
     private fun recycle(node: Info) { if (Build.VERSION.SDK_INT < 33) node.recycle() }
 
     private fun record(app: String, rule: Rule, method: String, epoch: Int) {
+        if (rule.id == DOUBAN_RULE) store.doubanStatus.value = "已发送$method，请核对广告是否关闭"
         lastClick = elapsedRealtime()
         if (generation == epoch) hits[rule.id] = ((hits[rule.id]?.first ?: 0)+1) to lastClick
         scope.launch(Dispatchers.IO) {
@@ -245,6 +292,7 @@ class SkipService : AccessibilityService() {
 
     private fun reset() {
         generation++
+        probes?.cancel()
         worker?.cancel()
         selection.clear()
         allowed=false

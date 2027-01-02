@@ -1,7 +1,7 @@
 {
   "id": 1,
   "name": "内置跳过规则",
-  "version": 3,
+  "version": 4,
   "globalGroups": [
     {
       "key": 1,
@@ -146,6 +146,8 @@
               "anyMatches": [
                 "[vid=\"sdk_view\"][visibleToUser=true] >> @[vid=\"jad_video_skip_btn\"][clickable=true][visibleToUser=true] >> [vid=\"jad_tv_video_count\"][text^=\"跳过\"]",
                 "[vid=\"sdk_view\"][visibleToUser=true] >> LinearLayout > TextView[text~=\"跳过[ ]*\"][visibleToUser=true][width>0&&width<500&&height>0&&height<250]",
+                "[vid=\"ad_parent\"] >> [vid=\"sdk_view\"||vid=\"ad_view\"] >> [text~=\"[ 　]*跳过(?:广告)?[ 　]*\"||desc~=\"[ 　]*跳过(?:广告)?[ 　]*\"][visibleToUser=true][enabled=true][width>0&&width<500&&height>0&&height<250]",
+                "[vid=\"ad_parent\"] > [vid=\"skip\"][clickable=true][visibleToUser=true][enabled=true][width>0&&width<500&&height>0&&height<250]",
                 "[vid=\"sdk_view\"][visibleToUser=true] > FrameLayout > FrameLayout[index=1][childCount=4] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=2]",
                 "[vid=\"sdk_view\"][visibleToUser=true] > FrameLayout[childCount=3] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=2]",
                 "[vid=\"sdk_view\"][visibleToUser=true] > FrameLayout[childCount=2] > FrameLayout[index=1][childCount=3] > [name=\"android.view.View\"][clickable=true][visibleToUser=true][enabled=true][childCount=0][text=null][desc=null][width>=48&&width<=190&&height>=48&&height<=190][index=1]",
